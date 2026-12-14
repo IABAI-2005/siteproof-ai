@@ -1,8 +1,11 @@
+import pytest
+
 from app.db.database import connect
 from app.db.repository import Repository
-from app.domain.enums import CaseStatus, UserRole
-from app.domain.models import CaseRecord, Project, VariationDraft
+from app.domain.enums import CaseStatus, EvidenceStatus, InputModality, InstructionForm, ScopeLabel, UserRole
+from app.domain.models import AuditEvent, BOQItem, CaseRecord, ContractClause, EvidenceItem, InstructionRecord, Project, ScopeAssessment, VariationDraft
 from app.domain.transitions import can_perform, can_transition
+from app.coordinator.coordinator import CitationValidationError, CoordinatorService
 
 
 def test_case_statuses_match_lifecycle_contract():
@@ -39,3 +42,161 @@ def test_repository_crud_and_draft_versions():
     assert repository.get_project("P-1").name == "Test"
     assert repository.get_case("CASE-1").status == CaseStatus.RECEIVED
     assert [draft.version for draft in repository.list_drafts("CASE-1")] == [1, 2]
+
+
+def _coordinator_setup(instruction=None, scope=None, evidence=None):
+    repository = Repository(connect(":memory:"))
+    repository.save_project(Project(project_id="P-1", name="Test project"))
+    repository.save_clause(ContractClause(
+        clause_id="Clause-1.1", project_id="P-1", title="Notice", text="Written notice is required.",
+        required_evidence_hints=["written_instruction"],
+    ))
+    repository.save_boq_item(BOQItem(
+        item_code="BOQ-1", project_id="P-1", description="Concrete kerb", unit="m", quantity=10,
+        unit_rate=100, section="External works",
+    ))
+    instruction = instruction or InstructionRecord(
+        work="Install concrete kerb", requested_quantity=20, installed_quantity=20,
+        boq_quantity=10, location="Zone A", requester="Ahmed", form=InstructionForm.WRITTEN,
+        field_confidences={field: 0.95 for field in ("work", "requested_quantity", "installed_quantity", "boq_quantity", "location", "requester")},
+    )
+    scope = scope or ScopeAssessment(
+        scope_label=ScopeLabel.POSSIBLY_ADDITIONAL, confidence=0.9,
+        rationale="Quantity exceeds the BOQ.", cited_clause_ids=["Clause-1.1"], cited_boq_ids=["BOQ-1"],
+    )
+    evidence = evidence or [EvidenceItem(
+        evidence_id=evidence_id, case_id="CASE-1", name=evidence_id, source="test", status=EvidenceStatus.PRESENT,
+    ) for evidence_id in ("requester_identity", "installed_quantity", "photo", "written_instruction")]
+
+    class InstructionStub:
+        def __init__(self, record):
+            self.record = record
+            self.calls = 0
+
+        def extract(self, text, modality):
+            self.calls += 1
+            return self.record
+
+    class ScopeStub:
+        def assess(self, project_id, case_id, current_instruction):
+            return scope, [item.model_copy(update={"case_id": case_id}) for item in evidence]
+
+    instruction_agent = InstructionStub(instruction)
+    service = CoordinatorService(
+        repository=repository,
+        instruction_agent=instruction_agent,
+        scope_agent=ScopeStub(),
+    )
+    return service, repository, instruction_agent
+
+
+def test_coordinator_escalates_after_three_needs_info_rounds():
+    instruction = InstructionRecord(
+        work="Install concrete kerb", requested_quantity=None, installed_quantity=None,
+        boq_quantity=None, location="Zone A", requester="Unknown", form=InstructionForm.WRITTEN,
+        field_confidences={"work": 0.95, "location": 0.95, "requester": 0.2},
+        missing_fields=["requester", "installed_quantity"],
+    )
+    scope = ScopeAssessment(
+        scope_label=ScopeLabel.INSUFFICIENT_INFO, confidence=0.4,
+        rationale="Required information is missing.",
+    )
+    service, _, _ = _coordinator_setup(instruction, scope)
+    result = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")
+
+    for _ in range(3):
+        result = service.submit_needs_info(result["case"].case_id, UserRole.SITE_ENGINEER, {})
+
+    assert result["case"].status is CaseStatus.UNDER_REVIEW
+    assert result["case"].auto_round_count == 3
+    assert result["case"].max_rounds_reached is True
+
+
+def test_qs_send_back_does_not_count_or_reset_automatic_round_counter():
+    service, _, _ = _coordinator_setup()
+    result = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")
+    case_id = result["case"].case_id
+
+    result = service.qs_review_action(case_id, UserRole.QS, "RETURN_TO_ENGINEER")
+    assert result["case"].status is CaseStatus.NEEDS_INFO
+    assert result["case"].auto_round_count == 0
+
+    result = service.submit_needs_info(case_id, UserRole.SITE_ENGINEER, {"requester": "Ahmed"})
+    assert result["case"].auto_round_count == 0
+
+
+@pytest.mark.parametrize(
+    ("clause_ids", "boq_ids"),
+    [(["Clause-hallucinated"], []), ([], ["BOQ-hallucinated"])],
+)
+def test_coordinator_blocks_hallucinated_citations(clause_ids, boq_ids):
+    scope = ScopeAssessment(
+        scope_label=ScopeLabel.AMBIGUOUS, confidence=0.9, rationale="Invalid citation.",
+        cited_clause_ids=clause_ids, cited_boq_ids=boq_ids,
+    )
+    service, _, _ = _coordinator_setup(scope=scope)
+
+    with pytest.raises(CitationValidationError):
+        service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")
+
+
+def test_coordinator_blocks_role_gate_violation_and_audits_it():
+    service, repository, _ = _coordinator_setup()
+
+    with pytest.raises(PermissionError):
+        service.submit_instruction("P-1", UserRole.PM, InputModality.TEXT, raw_text="kerb work")
+
+    audit = repository.connection.execute("SELECT payload FROM audit_events").fetchone()
+    assert audit is not None
+    assert AuditEvent.model_validate_json(audit["payload"]).blocked is True
+
+
+def test_low_confidence_critical_field_routes_to_needs_info_but_deadline_does_not():
+    critical = InstructionRecord(
+        work="Install concrete kerb", requested_quantity=20, installed_quantity=20,
+        boq_quantity=10, location="Zone A", requester="Ahmed", form=InstructionForm.WRITTEN,
+        field_confidences={"work": 0.6, "requested_quantity": 0.95, "installed_quantity": 0.95, "boq_quantity": 0.95, "location": 0.95, "requester": 0.95},
+    )
+    service, _, _ = _coordinator_setup(instruction=critical)
+    result = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")
+    assert result["case"].status is CaseStatus.NEEDS_INFO
+
+    deadline_only = critical.model_copy(update={
+        "field_confidences": {"work": 0.95, "requested_quantity": 0.95, "installed_quantity": 0.95, "boq_quantity": 0.95, "location": 0.95, "requester": 0.95, "deadline": 0.2},
+        "deadline": "tomorrow",
+    })
+    service, _, _ = _coordinator_setup(instruction=deadline_only)
+    result = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")
+    assert result["case"].status is CaseStatus.UNDER_REVIEW
+
+
+def test_coordinator_preserves_ambiguous_conflict_with_both_passages_cited():
+    scope = ScopeAssessment(
+        scope_label=ScopeLabel.AMBIGUOUS, confidence=0.9,
+        rationale="Contract and BOQ quantities conflict.", conflict_detected=True,
+        conflict_summary="Contract permits 20m; BOQ contains 10m.",
+        cited_clause_ids=["Clause-1.1"], cited_boq_ids=["BOQ-1"],
+    )
+    service, _, _ = _coordinator_setup(scope=scope)
+
+    result = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")
+
+    assert result["scope"].scope_label is ScopeLabel.AMBIGUOUS
+    assert result["scope"].cited_clause_ids == ["Clause-1.1"]
+    assert result["scope"].cited_boq_ids == ["BOQ-1"]
+
+
+def test_structured_needs_info_update_skips_instruction_extraction():
+    instruction = InstructionRecord(
+        work="Install concrete kerb", requested_quantity=20, installed_quantity=None,
+        boq_quantity=10, location="Zone A", requester="Unknown", form=InstructionForm.WRITTEN,
+        field_confidences={"work": 0.95, "requested_quantity": 0.95, "boq_quantity": 0.95, "location": 0.95, "requester": 0.2},
+        missing_fields=["requester", "installed_quantity"],
+    )
+    service, _, instruction_agent = _coordinator_setup(instruction=instruction, scope=ScopeAssessment(
+        scope_label=ScopeLabel.INSUFFICIENT_INFO, confidence=0.4, rationale="Missing details.",
+    ))
+    result = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")
+    service.submit_needs_info(result["case"].case_id, UserRole.SITE_ENGINEER, {"requester": "Ahmed", "installed_quantity": 20})
+
+    assert instruction_agent.calls == 1
