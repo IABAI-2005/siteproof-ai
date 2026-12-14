@@ -1,6 +1,7 @@
 from app.domain.enums import EvidenceStatus, InputModality, InstructionForm, ScopeLabel, UserRole
 from app.domain.models import EvidenceItem, InstructionRecord, ScopeAssessment
 from app.agents.variation_agent import VariationAgent
+from app.export.variation_exporter import VariationExporter
 
 
 def test_verbal_possibly_additional_case_gets_missing_written_warning_without_blocking():
@@ -44,3 +45,24 @@ def test_variation_agent_generates_six_section_non_contradictory_draft():
     assert "20" in draft.body_markdown
     assert "Zone A" in draft.body_markdown
     assert "no legal interpretation" in draft.disclaimer.lower()
+
+
+def test_variation_exporter_produces_versioned_markdown_and_reportlab_pdf():
+    instruction = InstructionRecord(
+        work="Install concrete kerb", requested_quantity=20, installed_quantity=20,
+        boq_quantity=10, location="Zone A", requester="Ahmed", form=InstructionForm.WRITTEN,
+    )
+    scope = ScopeAssessment(
+        scope_label=ScopeLabel.POSSIBLY_ADDITIONAL, confidence=0.9,
+        rationale="Quantity exceeds the BOQ.", cited_boq_ids=["BOQ-1"],
+    )
+    draft = VariationAgent().generate("CASE-1", instruction, scope, [])
+
+    exporter = VariationExporter()
+    markdown = exporter.to_markdown(draft)
+    pdf = exporter.to_pdf(draft)
+
+    assert "Version 1" in markdown
+    assert "Install concrete kerb" in markdown
+    assert pdf.startswith(b"%PDF-")
+    assert len(pdf) > 500

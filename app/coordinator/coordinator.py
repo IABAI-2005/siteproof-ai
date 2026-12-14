@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from app.agents.variation_agent import VariationAgent
-from app.domain.enums import CaseStatus, InputModality, ScopeLabel, UserRole
+from app.domain.enums import CaseStatus, ClientOutcome, ClosureReason, InputModality, ScopeLabel, UserRole
 from app.domain.models import AgentMessage, AuditEvent, CaseRecord, EvidenceItem, InstructionRecord, ScopeAssessment
 
 
@@ -27,6 +27,7 @@ class CoordinatorService:
         self.confidence_threshold = confidence_threshold
         self._states: dict[str, dict] = {}
         self._qs_sendback_cases: set[str] = set()
+        self._exports: dict[tuple[str, int], dict[str, bytes | str]] = {}
 
     @staticmethod
     def _new_case_id() -> str:
@@ -223,10 +224,89 @@ class CoordinatorService:
             raise PermissionError("Only QS may perform QS review")
         if case.status is not CaseStatus.UNDER_REVIEW:
             raise ValueError("Case is not ready for QS review")
-        if action != "RETURN_TO_ENGINEER":
-            raise ValueError(f"Unsupported Phase 3 QS action: {action}")
-        self._qs_sendback_cases.add(case_id)
-        updated_case = case.model_copy(update={"status": CaseStatus.NEEDS_INFO, "updated_at": self._now()})
+        if action == "RETURN_TO_ENGINEER":
+            self._qs_sendback_cases.add(case_id)
+            target = CaseStatus.NEEDS_INFO
+        elif action == "APPROVE_TO_PM":
+            if state["scope"].scope_label is not ScopeLabel.POSSIBLY_ADDITIONAL or state.get("draft") is None:
+                raise ValueError("Only drafted possibly-additional cases can go to PM")
+            target = CaseStatus.PM_APPROVAL
+        else:
+            raise ValueError(f"Unsupported QS action: {action}")
+        updated_case = case.model_copy(update={"status": target, "updated_at": self._now()})
         self._persist_state(updated_case, state["instruction"], state["scope"], state["evidence"], state.get("draft"))
-        self._save_audit(case_id, actor_role, action, from_status=case.status, to_status=CaseStatus.NEEDS_INFO)
+        self._save_audit(case_id, actor_role, action, from_status=case.status, to_status=target)
         return self._detail(case_id)
+
+    def pm_review_action(self, case_id: str, actor_role: UserRole, action: str) -> dict:
+        state = self._states[case_id]
+        case = state["case"]
+        if actor_role is not UserRole.PM:
+            self._blocked(case_id, actor_role, "pm_review_action", "Only PM may perform PM review")
+            raise PermissionError("Only PM may perform PM review")
+        if case.status is not CaseStatus.PM_APPROVAL:
+            raise ValueError("Case is not awaiting PM approval")
+        if action == "RETURN_TO_QS":
+            target = CaseStatus.UNDER_REVIEW
+        elif action == "APPROVE_AND_SUBMIT":
+            target = CaseStatus.SUBMITTED
+            from app.export.variation_exporter import VariationExporter
+
+            exporter = VariationExporter()
+            draft = state["draft"]
+            self._exports[(case_id, draft.version)] = {
+                "md": exporter.to_markdown(draft), "pdf": exporter.to_pdf(draft),
+            }
+        else:
+            raise ValueError(f"Unsupported PM action: {action}")
+        updated_case = case.model_copy(update={"status": target, "updated_at": self._now()})
+        self._persist_state(updated_case, state["instruction"], state["scope"], state["evidence"], state.get("draft"))
+        self._save_audit(case_id, actor_role, action, from_status=case.status, to_status=target)
+        return self._detail(case_id)
+
+    def get_export(self, case_id: str, format: str = "md", version: int | None = None):
+        state = self._states[case_id]
+        if state["case"].status not in {CaseStatus.SUBMITTED, CaseStatus.AWAITING_CLIENT, CaseStatus.CLOSED}:
+            raise ValueError("Exports are available after submission")
+        draft = state.get("draft")
+        version = version or (draft.version if draft else None)
+        artifact = self._exports.get((case_id, version), {}).get(format)
+        if artifact is None:
+            raise ValueError("Requested export does not exist")
+        return artifact
+
+    def mark_sent_to_client(self, case_id: str, actor_role: UserRole) -> dict:
+        state = self._states[case_id]
+        case = state["case"]
+        if actor_role not in {UserRole.PM, UserRole.QS}:
+            self._blocked(case_id, actor_role, "mark_sent_to_client", "Only PM or QS may mark sent")
+            raise PermissionError("Only PM or QS may mark sent")
+        if case.status is not CaseStatus.SUBMITTED:
+            raise ValueError("Case is not submitted")
+        updated = case.model_copy(update={"status": CaseStatus.AWAITING_CLIENT, "client_sent_at": self._now(), "updated_at": self._now()})
+        self._persist_state(updated, state["instruction"], state["scope"], state["evidence"], state.get("draft"))
+        self._save_audit(case_id, actor_role, "mark_sent_to_client", from_status=case.status, to_status=updated.status)
+        return self._detail(case_id)
+
+    def record_client_response(self, case_id: str, actor_role: UserRole, outcome: ClientOutcome, reopen_for_revision: bool = False, notes: str = "") -> dict:
+        state = self._states[case_id]
+        case = state["case"]
+        if actor_role not in {UserRole.PM, UserRole.QS}:
+            self._blocked(case_id, actor_role, "record_client_response", "Only PM or QS may record client responses")
+            raise PermissionError("Only PM or QS may record client responses")
+        if case.status is not CaseStatus.AWAITING_CLIENT:
+            raise ValueError("Case is not awaiting a client response")
+        if outcome is ClientOutcome.REVISED and reopen_for_revision:
+            target, reason = CaseStatus.UNDER_REVIEW, None
+        else:
+            target = CaseStatus.CLOSED
+            reason = ClosureReason.CLIENT_ACCEPTED if outcome is ClientOutcome.ACCEPTED else (
+                ClosureReason.CLIENT_REJECTED if outcome is ClientOutcome.REJECTED else ClosureReason.CLIENT_REVISED_CLOSED
+            )
+        updated = case.model_copy(update={"status": target, "client_outcome": outcome, "closure_reason": reason, "updated_at": self._now()})
+        draft = state.get("draft")
+        if target is CaseStatus.UNDER_REVIEW and draft is not None:
+            draft = draft.model_copy(update={"draft_id": f"{case_id}-draft-{draft.version + 1}", "version": draft.version + 1})
+        self._persist_state(updated, state["instruction"], state["scope"], state["evidence"], draft)
+        self._save_audit(case_id, actor_role, "record_client_response", from_status=case.status, to_status=target, reason=notes)
+        return {**self._detail(case_id), "drafts": self.repository.list_drafts(case_id)}
