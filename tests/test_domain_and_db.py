@@ -5,10 +5,16 @@ from app.domain.models import CaseRecord, Project, VariationDraft
 from app.domain.transitions import can_perform, can_transition
 
 
-def test_enums_and_transition_guards():
+def test_case_statuses_match_lifecycle_contract():
     assert {status.value for status in CaseStatus} == {"RECEIVED", "NEEDS_INFO", "UNDER_REVIEW", "PM_APPROVAL", "SUBMITTED", "AWAITING_CLIENT", "CLOSED"}
+
+
+def test_received_case_allows_needs_info_transition():
     assert can_transition(CaseStatus.RECEIVED, CaseStatus.NEEDS_INFO)
     assert not can_transition(CaseStatus.RECEIVED, CaseStatus.SUBMITTED)
+
+
+def test_qs_can_review_but_pm_cannot():
     assert can_perform("qs_review", UserRole.QS)
     assert not can_perform("qs_review", UserRole.PM)
 

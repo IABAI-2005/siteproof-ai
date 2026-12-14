@@ -2,7 +2,7 @@ from app.config import Settings
 from app.providers.llm_base import with_retries
 
 
-def test_factory_settings_contract():
+def test_default_settings_use_gemini_and_standard_confidence_threshold():
     settings = Settings()
     assert settings.llm_model
     assert settings.llm_provider in {"gemini", "openai"}

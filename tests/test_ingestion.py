@@ -37,6 +37,7 @@ def test_seed_counts_and_indexer():
     project = Project(**project_data)
     clauses = [ContractClause(**item) for item in clause_data]
     items = [BOQItem(**item) for item in boq_data]
-    result = index_project(project, clauses, items, Repository(connect(":memory:")))
-    assert 15 <= result["clauses"] <= 25
-    assert 25 <= result["boq_items"] <= 40
+    repository = Repository(connect(":memory:"))
+    index_project(project, clauses, items, repository)
+    assert repository.count("clauses") == 20
+    assert repository.count("boq_items") == 30
