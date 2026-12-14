@@ -1,8 +1,9 @@
 """Scope and evidence assessment using indexed contract and BOQ context."""
 
 import json
+import re
 
-from app.domain.enums import EvidenceStatus
+from app.domain.enums import EvidenceStatus, ScopeLabel
 from app.domain.models import EvidenceItem, InstructionRecord, ScopeAssessment
 
 
@@ -34,6 +35,25 @@ class ScopeAgent:
         )
         result = self.llm_client.generate_structured(prompt, ScopeAssessment)
         assessment = result if isinstance(result, ScopeAssessment) else ScopeAssessment.model_validate(result)
+        quantity_conflicts = [
+            (clause, item, contract_quantity)
+            for clause in clauses
+            for contract_quantity in map(float, re.findall(r"(?<![\w.])\d+(?:\.\d+)?", clause["text"]))
+            for item in boq_items
+            if any(word.casefold() in clause["text"].casefold() for word in item["description"].split())
+            and contract_quantity != item["quantity"]
+        ]
+        if quantity_conflicts:
+            clause, item, contract_quantity = quantity_conflicts[0]
+            assessment = assessment.model_copy(update={
+                "scope_label": ScopeLabel.AMBIGUOUS,
+                "conflict_detected": True,
+                "conflict_summary": (
+                    f"Contract quantity {contract_quantity:g} conflicts with BOQ quantity {item['quantity']:g}."
+                ),
+                "cited_clause_ids": list(dict.fromkeys([*assessment.cited_clause_ids, clause["clause_id"]])),
+                "cited_boq_ids": list(dict.fromkeys([*assessment.cited_boq_ids, item["item_code"]])),
+            })
         return assessment, self._build_evidence(case_id, instruction, clauses)
 
     @staticmethod

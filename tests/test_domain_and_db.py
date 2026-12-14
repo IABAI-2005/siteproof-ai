@@ -44,7 +44,7 @@ def test_repository_crud_and_draft_versions():
     assert [draft.version for draft in repository.list_drafts("CASE-1")] == [1, 2]
 
 
-def _coordinator_setup(instruction=None, scope=None, evidence=None):
+def _coordinator_setup(instruction=None, scope=None, evidence=None, scope_sequence=None):
     repository = Repository(connect(":memory:"))
     repository.save_project(Project(project_id="P-1", name="Test project"))
     repository.save_clause(ContractClause(
@@ -78,8 +78,16 @@ def _coordinator_setup(instruction=None, scope=None, evidence=None):
             return self.record
 
     class ScopeStub:
+        def __init__(self):
+            self.calls = 0
+
         def assess(self, project_id, case_id, current_instruction):
-            return scope, [item.model_copy(update={"case_id": case_id}) for item in evidence]
+            if scope_sequence:
+                selected_scope = scope_sequence[min(self.calls, len(scope_sequence) - 1)]
+                self.calls += 1
+            else:
+                selected_scope = scope
+            return selected_scope, [item.model_copy(update={"case_id": case_id}) for item in evidence]
 
     instruction_agent = InstructionStub(instruction)
     service = CoordinatorService(
@@ -113,16 +121,29 @@ def test_coordinator_escalates_after_three_needs_info_rounds():
 
 
 def test_qs_send_back_does_not_count_or_reset_automatic_round_counter():
-    service, _, _ = _coordinator_setup()
+    needs_info_scope = ScopeAssessment(
+        scope_label=ScopeLabel.INSUFFICIENT_INFO, confidence=0.4, rationale="Need more details.",
+    )
+    ready_scope = ScopeAssessment(
+        scope_label=ScopeLabel.POSSIBLY_ADDITIONAL, confidence=0.9,
+        rationale="Quantity exceeds the BOQ.", cited_clause_ids=["Clause-1.1"], cited_boq_ids=["BOQ-1"],
+    )
+    service, _, _ = _coordinator_setup(scope_sequence=[needs_info_scope, needs_info_scope, ready_scope, ready_scope])
     result = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")
     case_id = result["case"].case_id
 
+    result = service.submit_needs_info(case_id, UserRole.SITE_ENGINEER, {})
+    assert result["case"].auto_round_count == 1
+    result = service.submit_needs_info(case_id, UserRole.SITE_ENGINEER, {})
+    assert result["case"].auto_round_count == 2
+    assert result["case"].status is CaseStatus.UNDER_REVIEW
+
     result = service.qs_review_action(case_id, UserRole.QS, "RETURN_TO_ENGINEER")
     assert result["case"].status is CaseStatus.NEEDS_INFO
-    assert result["case"].auto_round_count == 0
+    assert result["case"].auto_round_count == 2
 
     result = service.submit_needs_info(case_id, UserRole.SITE_ENGINEER, {"requester": "Ahmed"})
-    assert result["case"].auto_round_count == 0
+    assert result["case"].auto_round_count == 2
 
 
 @pytest.mark.parametrize(
@@ -171,19 +192,28 @@ def test_low_confidence_critical_field_routes_to_needs_info_but_deadline_does_no
 
 
 def test_coordinator_preserves_ambiguous_conflict_with_both_passages_cited():
-    scope = ScopeAssessment(
-        scope_label=ScopeLabel.AMBIGUOUS, confidence=0.9,
-        rationale="Contract and BOQ quantities conflict.", conflict_detected=True,
-        conflict_summary="Contract permits 20m; BOQ contains 10m.",
-        cited_clause_ids=["Clause-1.1"], cited_boq_ids=["BOQ-1"],
+    from unittest.mock import Mock
+
+    from app.agents.scope_agent import ScopeAgent
+
+    service, repository, instruction_agent = _coordinator_setup()
+    repository.save_clause(ContractClause(
+        clause_id="Clause-1.1", project_id="P-1", title="Contract quantity",
+        text="Contract quantity for concrete kerb is 20 m.",
+        required_evidence_hints=["written_instruction"],
+    ))
+    scope_llm = Mock()
+    scope_llm.generate_structured.return_value = ScopeAssessment(
+        scope_label=ScopeLabel.WITHIN_SCOPE, confidence=0.9, rationale="Initial model assessment.",
     )
-    service, _, _ = _coordinator_setup(scope=scope)
+    service.scope_agent = ScopeAgent(scope_llm, repository)
 
     result = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")
 
     assert result["scope"].scope_label is ScopeLabel.AMBIGUOUS
     assert result["scope"].cited_clause_ids == ["Clause-1.1"]
     assert result["scope"].cited_boq_ids == ["BOQ-1"]
+    assert result["scope"].conflict_detected is True
 
 
 def test_structured_needs_info_update_skips_instruction_extraction():
@@ -197,6 +227,22 @@ def test_structured_needs_info_update_skips_instruction_extraction():
         scope_label=ScopeLabel.INSUFFICIENT_INFO, confidence=0.4, rationale="Missing details.",
     ))
     result = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")
-    service.submit_needs_info(result["case"].case_id, UserRole.SITE_ENGINEER, {"requester": "Ahmed", "installed_quantity": 20})
+    service.scope_agent = type("ReadyScope", (), {
+        "assess": lambda self, project_id, case_id, updated: (
+            ScopeAssessment(
+                scope_label=ScopeLabel.POSSIBLY_ADDITIONAL, confidence=0.9,
+                rationale="Structured details complete the assessment.", cited_boq_ids=["BOQ-1"],
+            ),
+            [EvidenceItem(evidence_id=evidence_id, case_id=case_id, name=evidence_id, source="test", status=EvidenceStatus.PRESENT)
+             for evidence_id in ("requester_identity", "installed_quantity", "photo", "written_instruction")],
+        )
+    })()
+    updated = service.submit_needs_info(
+        result["case"].case_id, UserRole.SITE_ENGINEER,
+        {"requester": "Ahmed", "installed_quantity": 20},
+    )
 
+    assert updated["instruction"].requester == "Ahmed"
+    assert updated["instruction"].installed_quantity == 20
+    assert updated["case"].status is CaseStatus.UNDER_REVIEW
     assert instruction_agent.calls == 1

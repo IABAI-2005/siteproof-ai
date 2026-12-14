@@ -43,11 +43,12 @@ def test_instruction_agent_extracts_six_fields_and_optional_deadline_for_mixed_t
     llm.generate_structured.assert_called_once()
 
 
-def _indexed_repository():
+def _indexed_repository(contract_text="Written notice is required."):
     repository = Repository(connect(":memory:"))
     repository.save_project(Project(project_id="P-1", name="Test project"))
     repository.save_clause(ContractClause(
-        clause_id="Clause-1.1", project_id="P-1", title="Notice", text="Written notice is required.",
+        clause_id="Clause-1.1", project_id="P-1", title="Contract quantity",
+        text=contract_text,
         required_evidence_hints=["written_instruction"],
     ))
     repository.save_boq_item(BOQItem(
@@ -60,25 +61,24 @@ def _indexed_repository():
 def test_scope_agent_classifies_contract_boq_quantity_conflict_as_ambiguous_and_cites_both():
     llm = Mock()
     llm.generate_structured.return_value = ScopeAssessment(
-        scope_label=ScopeLabel.AMBIGUOUS,
+        scope_label=ScopeLabel.WITHIN_SCOPE,
         confidence=0.9,
-        rationale="The contract and BOQ quantities conflict.",
-        conflict_detected=True,
-        conflict_summary="Contract permits 20m; BOQ contains 10m.",
-        cited_clause_ids=["Clause-1.1"],
-        cited_boq_ids=["BOQ-1"],
+        rationale="Initial model assessment.",
     )
     instruction = InstructionRecord(
         work="Install concrete kerb", requested_quantity=20, installed_quantity=12, boq_quantity=10,
         location="Zone A", requester="Ahmed", form=InstructionForm.WRITTEN,
     )
 
-    assessment, evidence = ScopeAgent(llm, _indexed_repository()).assess("P-1", "CASE-1", instruction)
+    assessment, evidence = ScopeAgent(
+        llm, _indexed_repository("Contract quantity for concrete kerb is 20 m. Written notice is required.")
+    ).assess("P-1", "CASE-1", instruction)
 
     assert assessment.scope_label is ScopeLabel.AMBIGUOUS
     assert assessment.conflict_detected is True
     assert assessment.cited_clause_ids == ["Clause-1.1"]
     assert assessment.cited_boq_ids == ["BOQ-1"]
+    assert "20" in assessment.conflict_summary
     assert {item.status for item in evidence} >= {EvidenceStatus.MISSING}
 
 

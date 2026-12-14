@@ -192,6 +192,10 @@ class CoordinatorService:
                 if key in self.CRITICAL_FIELDS:
                     confidences[key] = 1.0
             updates["field_confidences"] = confidences
+            updates["missing_fields"] = [
+                field for field in instruction.missing_fields
+                if field not in updates or updates[field] in (None, "")
+            ]
             instruction = instruction.model_copy(update=updates)
 
         scope, evidence = self.scope_agent.assess(case.project_id, case_id, instruction)
