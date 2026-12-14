@@ -1,0 +1,115 @@
+"""Case lifecycle endpoints backed by the shared CoordinatorService."""
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import BaseModel
+from fastapi.encoders import jsonable_encoder
+
+from app.domain.enums import ClientOutcome, InputModality, UserRole
+
+router = APIRouter()
+
+
+class CaseSubmission(BaseModel):
+    project_id: str
+    actor_role: UserRole
+    modality: InputModality
+    raw_text: str | None = None
+    transcript_text: str | None = None
+
+
+class NeedsInfoSubmission(BaseModel):
+    actor_role: UserRole
+    structured_updates: dict = {}
+    additional_text: str | None = None
+
+
+class ActionRequest(BaseModel):
+    actor_role: UserRole
+    action: str | None = None
+
+
+class ClientResponseRequest(BaseModel):
+    actor_role: UserRole
+    outcome: ClientOutcome
+    reopen_for_revision: bool = False
+    notes: str = ""
+
+
+def _service(request: Request):
+    service = request.app.state.coordinator_service
+    if service is None:
+        raise HTTPException(status_code=503, detail="Coordinator service is not configured")
+    return service
+
+
+def _call(callable_, *args, **kwargs):
+    try:
+        return jsonable_encoder(callable_(*args, **kwargs))
+    except PermissionError as error:
+        raise HTTPException(status_code=403, detail=str(error)) from error
+    except (ValueError, KeyError) as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.post("/cases")
+def submit_case(body: CaseSubmission, request: Request):
+    return _call(
+        _service(request).submit_instruction, body.project_id, body.actor_role, body.modality,
+        raw_text=body.raw_text, transcript_text=body.transcript_text,
+    )
+
+
+@router.get("/cases")
+def list_cases(request: Request, project_id: str | None = None):
+    return _call(_service(request).list_cases, project_id)
+
+
+@router.get("/cases/{case_id}")
+def get_case(case_id: str, request: Request):
+    return _call(_service(request).get_case, case_id)
+
+
+@router.post("/cases/{case_id}/needs-info")
+def submit_needs_info(case_id: str, body: NeedsInfoSubmission, request: Request):
+    return _call(
+        _service(request).submit_needs_info, case_id, body.actor_role, body.structured_updates,
+        additional_text=body.additional_text,
+    )
+
+
+@router.post("/cases/{case_id}/qs-action")
+def qs_action(case_id: str, body: ActionRequest, request: Request):
+    return _call(_service(request).qs_review_action, case_id, body.actor_role, body.action)
+
+
+@router.post("/cases/{case_id}/pm-action")
+def pm_action(case_id: str, body: ActionRequest, request: Request):
+    return _call(_service(request).pm_review_action, case_id, body.actor_role, body.action)
+
+
+@router.get("/cases/{case_id}/export")
+def export_case(case_id: str, request: Request, format: str = "md", version: int | None = None):
+    try:
+        artifact = _service(request).get_export(case_id, format, version)
+    except PermissionError as error:
+        raise HTTPException(status_code=403, detail=str(error)) from error
+    except (ValueError, KeyError) as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    if format == "pdf":
+        return Response(content=artifact, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{case_id}.pdf"'})
+    if format != "md":
+        raise HTTPException(status_code=422, detail="format must be md or pdf")
+    return Response(content=artifact, media_type="text/markdown; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{case_id}.md"'})
+
+
+@router.post("/cases/{case_id}/mark-sent")
+def mark_sent(case_id: str, body: ActionRequest, request: Request):
+    return _call(_service(request).mark_sent_to_client, case_id, body.actor_role)
+
+
+@router.post("/cases/{case_id}/client-response")
+def client_response(case_id: str, body: ClientResponseRequest, request: Request):
+    return _call(
+        _service(request).record_client_response, case_id, body.actor_role, body.outcome,
+        body.reopen_for_revision, body.notes,
+    )

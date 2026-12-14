@@ -1,5 +1,12 @@
 from app.config import Settings
 from app.providers.llm_base import with_retries
+from fastapi.testclient import TestClient
+from app.api.main import create_app
+from app.coordinator.coordinator import CoordinatorService
+from app.db.database import connect
+from app.db.repository import Repository
+from app.domain.enums import EvidenceStatus, InstructionForm, ScopeLabel
+from app.domain.models import BOQItem, ContractClause, EvidenceItem, InstructionRecord, Project, ScopeAssessment
 
 
 def test_default_settings_use_gemini_and_standard_confidence_threshold():
@@ -20,3 +27,102 @@ def test_rate_limit_retry():
 
     assert with_retries(flaky, retries=3, backoff_seconds=0) == "ok"
     assert calls["count"] == 3
+
+
+def test_case_walkthrough_exports_sends_and_reopens_revised_draft():
+    repository = Repository(connect(":memory:"))
+    repository.save_project(Project(project_id="P-1", name="Test"))
+    repository.save_clause(ContractClause(
+        clause_id="Clause-1.1", project_id="P-1", text="Variation notice required.",
+    ))
+    repository.save_boq_item(BOQItem(
+        item_code="BOQ-1", project_id="P-1", description="Concrete kerb", unit="m",
+        quantity=10, unit_rate=100, section="External works",
+    ))
+
+    class InstructionStub:
+        calls = 0
+
+        def extract(self, text, modality):
+            self.calls += 1
+            return InstructionRecord(
+                work="Install concrete kerb", requested_quantity=20, installed_quantity=None,
+                boq_quantity=10, location="Zone A", requester="Unknown", form=InstructionForm.WRITTEN,
+                field_confidences={"work": 0.95, "requested_quantity": 0.95, "boq_quantity": 0.95,
+                                   "location": 0.95, "requester": 0.2}, missing_fields=["installed_quantity"],
+            )
+
+    class ScopeStub:
+        calls = 0
+
+        def assess(self, project_id, case_id, instruction):
+            self.calls += 1
+            if self.calls == 1:
+                return ScopeAssessment(
+                    scope_label=ScopeLabel.INSUFFICIENT_INFO, confidence=0.4,
+                    rationale="Installed quantity is missing.",
+                ), [EvidenceItem(
+                    evidence_id="photo", case_id=case_id, name="photo", source="test", status=EvidenceStatus.PRESENT,
+                )]
+            assessment = ScopeAssessment(
+                scope_label=ScopeLabel.POSSIBLY_ADDITIONAL, confidence=0.95,
+                rationale="Quantity exceeds the BOQ.", cited_clause_ids=["Clause-1.1"], cited_boq_ids=["BOQ-1"],
+            )
+            evidence = [EvidenceItem(
+                evidence_id=name, case_id=case_id, name=name, source="test", status=EvidenceStatus.PRESENT,
+            ) for name in ("requester_identity", "installed_quantity", "photo", "written_instruction")]
+            return assessment, evidence
+
+    service = CoordinatorService(repository, InstructionStub(), ScopeStub())
+    client = TestClient(create_app(service))
+
+    intake = client.post("/api/cases", json={
+        "project_id": "P-1", "actor_role": "SITE_ENGINEER", "modality": "TEXT", "raw_text": "kerb work",
+    })
+    assert intake.status_code == 200
+    case_id = intake.json()["case"]["case_id"]
+
+    needs_info = client.post(f"/api/cases/{case_id}/needs-info", json={
+        "actor_role": "SITE_ENGINEER", "structured_updates": {"requester": "Ahmed", "installed_quantity": 20},
+    })
+    assert needs_info.status_code == 200
+    assert needs_info.json()["case"]["status"] == "UNDER_REVIEW"
+
+    approved = client.post(f"/api/cases/{case_id}/qs-action", json={
+        "actor_role": "QS", "action": "APPROVE_TO_PM",
+    })
+    assert approved.status_code == 200
+    assert approved.json()["case"]["status"] == "PM_APPROVAL"
+
+    submitted = client.post(f"/api/cases/{case_id}/pm-action", json={
+        "actor_role": "PM", "action": "APPROVE_AND_SUBMIT",
+    })
+    assert submitted.status_code == 200
+    assert submitted.json()["case"]["status"] == "SUBMITTED"
+    assert client.get(f"/api/cases/{case_id}/export?format=md").text.startswith("# Variation Request")
+    pdf = client.get(f"/api/cases/{case_id}/export?format=pdf")
+    assert pdf.status_code == 200, pdf.text
+    assert pdf.content.startswith(b"%PDF-")
+
+    sent = client.post(f"/api/cases/{case_id}/mark-sent", json={"actor_role": "PM"})
+    assert sent.json()["case"]["status"] == "AWAITING_CLIENT"
+    revised = client.post(f"/api/cases/{case_id}/client-response", json={
+        "actor_role": "QS", "outcome": "Revised", "reopen_for_revision": True,
+    })
+    assert revised.status_code == 200, revised.text
+    assert revised.json()["case"]["status"] == "UNDER_REVIEW"
+    assert [draft["version"] for draft in revised.json()["drafts"]] == [1, 2]
+
+
+def test_pm_action_rejects_qs_role():
+    class ServiceStub:
+        def pm_review_action(self, case_id, actor_role, action):
+            if actor_role != "PM":
+                raise PermissionError("PM role required")
+
+    client = TestClient(create_app(ServiceStub()))
+    response = client.post("/api/cases/CASE-1/pm-action", json={
+        "actor_role": "QS", "action": "APPROVE_AND_SUBMIT",
+    })
+
+    assert response.status_code == 403

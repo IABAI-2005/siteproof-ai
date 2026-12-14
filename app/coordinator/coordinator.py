@@ -118,6 +118,18 @@ class CoordinatorService:
             "scope": state["scope"], "evidence": state["evidence"], "draft": state.get("draft"),
         }
 
+    def get_case(self, case_id: str) -> dict:
+        if case_id not in self._states:
+            raise KeyError(f"Unknown case: {case_id}")
+        return {**self._detail(case_id), "drafts": self.repository.list_drafts(case_id)}
+
+    def list_cases(self, project_id: str | None = None) -> list[dict]:
+        return [
+            self.get_case(case_id)
+            for case_id, state in self._states.items()
+            if project_id is None or state["case"].project_id == project_id
+        ]
+
     def _persist_state(self, case: CaseRecord, instruction: InstructionRecord, scope: ScopeAssessment, evidence: list[EvidenceItem], draft=None) -> None:
         self.repository.save_case(case)
         if draft is not None:

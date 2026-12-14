@@ -21,7 +21,7 @@ def connect(database_path: str | Path) -> sqlite3.Connection:
     path = Path(database_path)
     if str(path) != ":memory:":
         path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(str(path))
+    connection = sqlite3.connect(str(path), check_same_thread=False)
     connection.row_factory = sqlite3.Row
     connection.executescript(SCHEMA)
     connection.commit()
