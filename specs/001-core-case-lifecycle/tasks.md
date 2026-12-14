@@ -17,9 +17,9 @@ description: "Task list for SiteProof AI implementation organized by user story 
 
 **Purpose**: Initialize Python package metadata, environment configuration template, and repository directories without writing application logic yet.
 
-- [ ] T001 [Track 1 — Mohamed Khafagy] Create repository package structure (`app/`, `ui/`, `data/`, `eval/`, `tests/`) and dependency manifest in `pyproject.toml` (depends on none; verify: `python -m pip check` or `pip install -e . --dry-run` resolves cleanly)
-- [ ] T002 [P] [Track 2 — Ismail Ahmed] Create environment variable template matching `contracts/agent_messages.md` (`LLM_PROVIDER`, `LLM_MODEL=gemini-3.5-flash`, Whisper, embeddings, thresholds) in `.env.example` (depends on none; verify: inspect keys match `contracts/agent_messages.md` Section 2)
-- [ ] T003 [P] [Track 1 — Mohamed Khafagy] Create `Pydantic Settings` loader reading `.env` defaults (`CONFIDENCE_THRESHOLD`, reminder days, DB/Chroma paths, provider config) in `app/config.py` and `app/__init__.py` (depends on T001, T002; verify: `python -c "from app.config import Settings; s=Settings(); assert s.llm_model=='gemini-3.5-flash'"`)
+- [X] T001 [Track 1 — Mohamed Khafagy] Create repository package structure (`app/`, `ui/`, `data/`, `eval/`, `tests/`) and dependency manifest in `pyproject.toml` (depends on none; verify: `python -m pip check` or `pip install -e . --dry-run` resolves cleanly)
+- [X] T002 [P] [Track 2 — Ismail Ahmed] Create environment variable template matching `contracts/agent_messages.md` (`LLM_PROVIDER`, `LLM_MODEL=gemini-3.5-flash`, Whisper, embeddings, thresholds) in `.env.example` (depends on none; verify: inspect keys match `contracts/agent_messages.md` Section 2)
+- [X] T003 [P] [Track 1 — Mohamed Khafagy] Create `Pydantic Settings` loader reading `.env` defaults (`CONFIDENCE_THRESHOLD`, reminder days, DB/Chroma paths, provider config) in `app/config.py` and `app/__init__.py` (depends on T001, T002; verify: `python -c "from app.config import Settings; s=Settings(); assert s.llm_model=='gemini-3.5-flash'"`)
 
 ---
 
