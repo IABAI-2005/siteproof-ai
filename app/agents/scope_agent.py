@@ -1,0 +1,64 @@
+"""Scope and evidence assessment using indexed contract and BOQ context."""
+
+import json
+
+from app.domain.enums import EvidenceStatus
+from app.domain.models import EvidenceItem, InstructionRecord, ScopeAssessment
+
+
+class ScopeAgent:
+    def __init__(self, llm_client, repository):
+        self.llm_client = llm_client
+        self.repository = repository
+
+    def _indexed_context(self, project_id: str) -> tuple[list[dict], list[dict]]:
+        clauses = self.repository.connection.execute(
+            "SELECT payload FROM clauses WHERE project_id = ? ORDER BY clause_id", (project_id,)
+        ).fetchall()
+        boq_items = self.repository.connection.execute(
+            "SELECT payload FROM boq_items WHERE project_id = ? ORDER BY item_code", (project_id,)
+        ).fetchall()
+        return (
+            [json.loads(row["payload"]) for row in clauses],
+            [json.loads(row["payload"]) for row in boq_items],
+        )
+
+    def assess(self, project_id: str, case_id: str, instruction: InstructionRecord):
+        clauses, boq_items = self._indexed_context(project_id)
+        prompt = (
+            "Assess construction scope against the indexed contract clauses and BOQ. "
+            "Classify quantity or specification conflicts as Ambiguous, distinguish procedural "
+            "notice clauses from scope conflicts, and cite only retrieved IDs.\n"
+            f"Instruction:\n{instruction.model_dump_json()}\n"
+            f"Contract clauses:\n{clauses}\nBOQ items:\n{boq_items}"
+        )
+        result = self.llm_client.generate_structured(prompt, ScopeAssessment)
+        assessment = result if isinstance(result, ScopeAssessment) else ScopeAssessment.model_validate(result)
+        return assessment, self._build_evidence(case_id, instruction, clauses)
+
+    @staticmethod
+    def _build_evidence(case_id: str, instruction: InstructionRecord, clauses: list[dict]) -> list[EvidenceItem]:
+        def status_for(value) -> EvidenceStatus:
+            return EvidenceStatus.PRESENT if value not in (None, "") else EvidenceStatus.MISSING
+
+        evidence = [
+            EvidenceItem(
+                evidence_id="requester_identity", case_id=case_id, name="Requester identity",
+                source="instruction", status=status_for(instruction.requester),
+            ),
+            EvidenceItem(
+                evidence_id="installed_quantity", case_id=case_id, name="Installed quantity",
+                source="instruction", status=status_for(instruction.installed_quantity),
+            ),
+            EvidenceItem(
+                evidence_id="photo", case_id=case_id, name="Site photo",
+                source="case intake", status=EvidenceStatus.MISSING,
+            ),
+        ]
+        written_required = any("written_instruction" in clause.get("required_evidence_hints", []) for clause in clauses)
+        evidence.append(EvidenceItem(
+            evidence_id="written_instruction", case_id=case_id, name="Written instruction",
+            source="contract" if written_required else "case intake",
+            status=EvidenceStatus.MISSING if instruction.form.value == "verbal" else EvidenceStatus.PRESENT,
+        ))
+        return evidence
