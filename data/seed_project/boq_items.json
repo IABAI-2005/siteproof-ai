@@ -1,0 +1,272 @@
+[
+  {
+    "item_code": "BOQ-01",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 1",
+    "unit": "nr",
+    "quantity": 10.0,
+    "unit_rate": 100.0,
+    "section": "General"
+  },
+  {
+    "item_code": "BOQ-02",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 2",
+    "unit": "nr",
+    "quantity": 20.0,
+    "unit_rate": 200.0,
+    "section": "General"
+  },
+  {
+    "item_code": "BOQ-03",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 3",
+    "unit": "nr",
+    "quantity": 30.0,
+    "unit_rate": 300.0,
+    "section": "General"
+  },
+  {
+    "item_code": "BOQ-04",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 4",
+    "unit": "nr",
+    "quantity": 40.0,
+    "unit_rate": 400.0,
+    "section": "General"
+  },
+  {
+    "item_code": "BOQ-05",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 5",
+    "unit": "nr",
+    "quantity": 50.0,
+    "unit_rate": 500.0,
+    "section": "General"
+  },
+  {
+    "item_code": "BOQ-06",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 6",
+    "unit": "nr",
+    "quantity": 60.0,
+    "unit_rate": 600.0,
+    "section": "General"
+  },
+  {
+    "item_code": "BOQ-07",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 7",
+    "unit": "nr",
+    "quantity": 70.0,
+    "unit_rate": 700.0,
+    "section": "General"
+  },
+  {
+    "item_code": "BOQ-08",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 8",
+    "unit": "nr",
+    "quantity": 80.0,
+    "unit_rate": 800.0,
+    "section": "General"
+  },
+  {
+    "item_code": "BOQ-09",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 9",
+    "unit": "nr",
+    "quantity": 90.0,
+    "unit_rate": 900.0,
+    "section": "General"
+  },
+  {
+    "item_code": "BOQ-10",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 10",
+    "unit": "nr",
+    "quantity": 100.0,
+    "unit_rate": 1000.0,
+    "section": "General"
+  },
+  {
+    "item_code": "BOQ-11",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 11",
+    "unit": "nr",
+    "quantity": 110.0,
+    "unit_rate": 1100.0,
+    "section": "General"
+  },
+  {
+    "item_code": "BOQ-12",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 12",
+    "unit": "nr",
+    "quantity": 120.0,
+    "unit_rate": 1200.0,
+    "section": "General"
+  },
+  {
+    "item_code": "BOQ-13",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 13",
+    "unit": "nr",
+    "quantity": 130.0,
+    "unit_rate": 1300.0,
+    "section": "General"
+  },
+  {
+    "item_code": "BOQ-14",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 14",
+    "unit": "nr",
+    "quantity": 140.0,
+    "unit_rate": 1400.0,
+    "section": "General"
+  },
+  {
+    "item_code": "BOQ-15",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 15",
+    "unit": "nr",
+    "quantity": 150.0,
+    "unit_rate": 1500.0,
+    "section": "General"
+  },
+  {
+    "item_code": "BOQ-16",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 16",
+    "unit": "nr",
+    "quantity": 160.0,
+    "unit_rate": 1600.0,
+    "section": "Electrical"
+  },
+  {
+    "item_code": "BOQ-17",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 17",
+    "unit": "nr",
+    "quantity": 170.0,
+    "unit_rate": 1700.0,
+    "section": "Electrical"
+  },
+  {
+    "item_code": "BOQ-18",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 18",
+    "unit": "nr",
+    "quantity": 180.0,
+    "unit_rate": 1800.0,
+    "section": "Electrical"
+  },
+  {
+    "item_code": "BOQ-19",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 19",
+    "unit": "nr",
+    "quantity": 190.0,
+    "unit_rate": 1900.0,
+    "section": "Electrical"
+  },
+  {
+    "item_code": "BOQ-20",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 20",
+    "unit": "nr",
+    "quantity": 200.0,
+    "unit_rate": 2000.0,
+    "section": "Electrical"
+  },
+  {
+    "item_code": "BOQ-21",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 21",
+    "unit": "nr",
+    "quantity": 210.0,
+    "unit_rate": 2100.0,
+    "section": "Electrical"
+  },
+  {
+    "item_code": "BOQ-22",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 22",
+    "unit": "nr",
+    "quantity": 220.0,
+    "unit_rate": 2200.0,
+    "section": "Electrical"
+  },
+  {
+    "item_code": "BOQ-23",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 23",
+    "unit": "nr",
+    "quantity": 230.0,
+    "unit_rate": 2300.0,
+    "section": "Electrical"
+  },
+  {
+    "item_code": "BOQ-24",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 24",
+    "unit": "nr",
+    "quantity": 240.0,
+    "unit_rate": 2400.0,
+    "section": "Electrical"
+  },
+  {
+    "item_code": "BOQ-25",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 25",
+    "unit": "nr",
+    "quantity": 250.0,
+    "unit_rate": 2500.0,
+    "section": "Electrical"
+  },
+  {
+    "item_code": "BOQ-26",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 26",
+    "unit": "nr",
+    "quantity": 260.0,
+    "unit_rate": 2600.0,
+    "section": "Electrical"
+  },
+  {
+    "item_code": "BOQ-27",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 27",
+    "unit": "nr",
+    "quantity": 270.0,
+    "unit_rate": 2700.0,
+    "section": "Electrical"
+  },
+  {
+    "item_code": "BOQ-28",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 28",
+    "unit": "nr",
+    "quantity": 280.0,
+    "unit_rate": 2800.0,
+    "section": "Electrical"
+  },
+  {
+    "item_code": "BOQ-29",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 29",
+    "unit": "nr",
+    "quantity": 290.0,
+    "unit_rate": 2900.0,
+    "section": "Electrical"
+  },
+  {
+    "item_code": "BOQ-30",
+    "project_id": "seed-project-01",
+    "description": "Synthetic work item 30",
+    "unit": "nr",
+    "quantity": 300.0,
+    "unit_rate": 3000.0,
+    "section": "Electrical"
+  }
+]
