@@ -39,10 +39,10 @@ def _extract_pdf_bytes_fallback(pdf_bytes: bytes) -> str:
     lines: list[str] = []
     for raw_stream in _PDF_STREAM_RE.findall(pdf_bytes):
         decoded = _decode_pdf_stream(raw_stream)
-        fragments = [_unescape_pdf_literal(match) for match in _PDF_LITERAL_RE.findall(decoded)]
-        text_line = "".join(fragments).strip()
-        if text_line:
-            lines.append(text_line)
+        for match in _PDF_LITERAL_RE.findall(decoded):
+            text_line = _unescape_pdf_literal(match).strip()
+            if text_line:
+                lines.append(text_line)
     extracted = "\n".join(lines).strip()
     if not extracted:
         raise ValueError("Invalid or corrupted PDF site report: no readable text found")

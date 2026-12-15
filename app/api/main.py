@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.routes.cases import router as cases_router
+from app.api.routes.projects import router as projects_router
 from app.db.repository import Repository
 from app.domain.models import BOQItem, ContractClause, Project
 from app.ingestion.indexer import index_project
@@ -44,6 +45,7 @@ def create_app(
     application.state.coordinator_service = coordinator_service
     application.state.repository = resolved_repository
     application.state.chroma_path = chroma_path
+    application.include_router(projects_router, prefix="/api")
     application.include_router(cases_router, prefix="/api")
     return application
 

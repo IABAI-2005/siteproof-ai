@@ -120,7 +120,7 @@ description: "Task list for SiteProof AI implementation organized by user story 
 
 **Independent Test**: List the pre-seeded project via `GET /api/projects`, upload a new Contract PDF and BOQ CSV with custom column headers mapped via `POST /api/projects`, verify `422` error on missing required columns with no partial project persisted, and inspect clauses/BOQ via `GET /api/projects/{id}/documents`.
 
-- [ ] T035 [P] [US6] [Track 2 — Ismail Ahmed] Implement `GET /api/projects`, `POST /api/projects` (multipart PDF + BOQ + column mapping JSON, atomic rollback on validation error), and `GET /api/projects/{project_id}/documents` in `app/api/routes/projects.py` (depends on T013, T025; verify: `pytest tests/test_providers_and_api.py -k projects`)
+- [X] T035 [P] [US6] [Track 2 — Ismail Ahmed] Implement `GET /api/projects`, `POST /api/projects` (multipart PDF + BOQ + column mapping JSON, atomic rollback on validation error), and `GET /api/projects/{project_id}/documents` in `app/api/routes/projects.py` (depends on T013, T025; verify: `pytest tests/test_providers_and_api.py -k projects`)
 - [ ] T036 [US6] [Track 2 — Ismail Ahmed] Add API tests for project creation, valid/invalid BOQ column mapping (`422`), and unnumbered PDF chunk retrieval in `tests/test_providers_and_api.py` (depends on T035; verify: `pytest tests/test_providers_and_api.py -k projects`)
 
 ---

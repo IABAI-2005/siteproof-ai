@@ -62,6 +62,22 @@ class Repository:
     def get_project(self, key: str) -> Project | None: return self._get("projects", "project_id", key, Project)
     def get_case(self, key: str) -> CaseRecord | None: return self._get("cases", "case_id", key, CaseRecord)
 
+    def list_projects(self) -> list[Project]:
+        rows = self.connection.execute("SELECT payload FROM projects ORDER BY project_id").fetchall()
+        return [Project.model_validate_json(row["payload"]) for row in rows]
+
+    def list_clauses(self, project_id: str) -> list[ContractClause]:
+        rows = self.connection.execute(
+            "SELECT payload FROM clauses WHERE project_id=? ORDER BY clause_id", (project_id,),
+        ).fetchall()
+        return [ContractClause.model_validate_json(row["payload"]) for row in rows]
+
+    def list_boq_items(self, project_id: str) -> list[BOQItem]:
+        rows = self.connection.execute(
+            "SELECT payload FROM boq_items WHERE project_id=? ORDER BY item_code", (project_id,),
+        ).fetchall()
+        return [BOQItem.model_validate_json(row["payload"]) for row in rows]
+
     def list_drafts(self, case_id: str) -> list[VariationDraft]:
         rows = self.connection.execute("SELECT payload FROM variation_drafts WHERE case_id=? ORDER BY version", (case_id,)).fetchall()
         return [VariationDraft.model_validate_json(row["payload"]) for row in rows]

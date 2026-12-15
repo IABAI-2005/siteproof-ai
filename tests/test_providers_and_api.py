@@ -336,6 +336,56 @@ def test_transcribe_and_uploads_routes(tmp_path):
         repository.connection.close()
 
 
+def _make_pdf_bytes(lines: list[str]) -> bytes:
+    from io import BytesIO
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate
+
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4)
+    styles = getSampleStyleSheet()
+    doc.build([Paragraph(line, styles["BodyText"]) for line in lines])
+    return buffer.getvalue()
+
+
+def test_projects_api_lists_seed_creates_mapped_project_and_returns_documents(tmp_path):
+    repository = Repository(connect(tmp_path / "projects.db"))
+    try:
+        app = create_app(repository=repository, seed_on_startup=True, chroma_path=str(tmp_path / "chroma"))
+        with TestClient(app) as client:
+            listed = client.get("/api/projects")
+            assert listed.status_code == 200
+            assert [p["project_id"] for p in listed.json()] == ["seed-project-01"]
+
+            contract_pdf = _make_pdf_bytes(["Clause 1.1 General Works", "Written notice required for extra works."])
+            boq_csv = "code,desc,unit,qty,rate,loc\nE-01,Electrical socket,nr,10,50,Floor 3\n".encode("utf-8")
+            created = client.post(
+                "/api/projects",
+                data={
+                    "name": "Tower B Fit-Out",
+                    "description": "Custom BOQ columns",
+                    "column_mapping": '{"item_code":"code","description":"desc","quantity":"qty","unit_rate":"rate","section":"loc"}',
+                },
+                files={
+                    "contract": ("contract.pdf", contract_pdf, "application/pdf"),
+                    "boq": ("boq.csv", boq_csv, "text/csv"),
+                },
+            )
+            assert created.status_code == 200, created.text
+            payload = created.json()
+            project_id = payload["project"]["project_id"]
+            assert payload["clauses_indexed"] >= 1
+            assert payload["boq_items_indexed"] == 1
+
+            docs = client.get(f"/api/projects/{project_id}/documents")
+            assert docs.status_code == 200, docs.text
+            assert docs.json()["clauses"][0]["clause_id"] == "Clause-1.1"
+            assert docs.json()["boq_items"][0]["item_code"] == "E-01"
+    finally:
+        repository.connection.close()
+
+
 def test_case_walkthrough_exports_sends_and_reopens_revised_draft():
     repository = Repository(connect(":memory:"))
     repository.save_project(Project(project_id="P-1", name="Test"))
