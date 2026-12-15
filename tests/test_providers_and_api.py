@@ -123,6 +123,119 @@ def test_llm_clients_gemini_and_openai_with_mocked_sdks(monkeypatch):
     assert openai_client.generate_structured("structured", ScopeAssessment) == expected
 
 
+def _collect_schema_keys(node):
+    keys = set()
+    if isinstance(node, dict):
+        for key, value in node.items():
+            keys.add(key)
+            keys.update(_collect_schema_keys(value))
+    elif isinstance(node, list):
+        for item in node:
+            keys.update(_collect_schema_keys(item))
+    return keys
+
+
+def _find_empty_object_nodes(node):
+    empty = []
+    if isinstance(node, dict):
+        if str(node.get("type", "")).lower() == "object" and not node.get("properties"):
+            empty.append(node)
+        for value in node.values():
+            empty.extend(_find_empty_object_nodes(value))
+    elif isinstance(node, list):
+        for item in node:
+            empty.extend(_find_empty_object_nodes(item))
+    return empty
+
+
+def test_gemini_structured_strips_additional_properties_and_unsupported_keywords(monkeypatch):
+    import json
+    import sys
+    import types
+    from app.providers.gemini_client import GeminiClient, UNSUPPORTED_SCHEMA_KEYWORDS
+    from eval.baselines import BaselinePrediction
+
+    captured_schemas = []
+
+    instruction_payload = {
+        "work": "Install 15 electrical sockets",
+        "requested_quantity": 15.0,
+        "installed_quantity": 15.0,
+        "boq_quantity": 10.0,
+        "location": "Floor 3",
+        "deadline": None,
+        "requester": "Eng. A",
+        "form": "written",
+        "field_confidences": [
+            {"key": "work", "value": 0.95},
+            {"key": "location", "value": 0.88},
+        ],
+        "missing_fields": [],
+    }
+    scope_payload = {
+        "scope_label": "Possibly additional",
+        "confidence": 0.91,
+        "rationale": "Quantity exceeds BOQ baseline.",
+        "conflict_detected": False,
+        "conflict_summary": None,
+        "zero_match": False,
+        "cited_clause_ids": ["Clause-1.1"],
+        "cited_boq_ids": ["BOQ-01"],
+    }
+    baseline_payload = {
+        "instruction": instruction_payload,
+        "scope": scope_payload,
+        "missing_evidence": ["photo"],
+    }
+
+    class FakeGenaiModels:
+        def generate_content(self, *, model, contents, config=None):
+            captured_schemas.append(config["response_schema"])
+            if contents == "instruction-parsed":
+                return types.SimpleNamespace(parsed=instruction_payload, text="")
+            if contents == "instruction-text":
+                return types.SimpleNamespace(parsed=None, text=json.dumps(instruction_payload))
+            if contents == "scope":
+                return types.SimpleNamespace(parsed=scope_payload, text="")
+            return types.SimpleNamespace(parsed=baseline_payload, text="")
+
+    class FakeGenaiClient:
+        def __init__(self, *, api_key):
+            self.models = FakeGenaiModels()
+
+    fake_google = types.ModuleType("google")
+    fake_genai = types.ModuleType("google.genai")
+    fake_genai.Client = FakeGenaiClient
+    fake_google.genai = fake_genai
+    monkeypatch.setitem(sys.modules, "google", fake_google)
+    monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
+
+    gemini = GeminiClient("test-key", "configured-model")
+
+    inst_from_parsed = gemini.generate_structured("instruction-parsed", InstructionRecord)
+    inst_from_text = gemini.generate_structured("instruction-text", InstructionRecord)
+    scope_res = gemini.generate_structured("scope", ScopeAssessment)
+    baseline_res = gemini.generate_structured("baseline", BaselinePrediction)
+
+    assert len(captured_schemas) == 4
+    forbidden_keys = set(UNSUPPORTED_SCHEMA_KEYWORDS) | {"$defs", "$ref"}
+    for sent_schema in captured_schemas:
+        all_keys = _collect_schema_keys(sent_schema)
+        assert "additionalProperties" not in all_keys
+        assert "additional_properties" not in all_keys
+        assert all_keys.isdisjoint(forbidden_keys)
+        assert _find_empty_object_nodes(sent_schema) == []
+
+    assert isinstance(inst_from_parsed, InstructionRecord)
+    assert inst_from_parsed.field_confidences == {"work": 0.95, "location": 0.88}
+    assert isinstance(inst_from_text, InstructionRecord)
+    assert inst_from_text.field_confidences == {"work": 0.95, "location": 0.88}
+    assert isinstance(scope_res, ScopeAssessment)
+    assert scope_res.scope_label == ScopeLabel.POSSIBLY_ADDITIONAL
+    assert isinstance(baseline_res, BaselinePrediction)
+    assert baseline_res.instruction.field_confidences == {"work": 0.95, "location": 0.88}
+
+
 def test_local_adapters_whisper_and_embedder(monkeypatch):
     import sys
     import types
