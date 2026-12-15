@@ -667,4 +667,9 @@ def test_needs_info_evidence_confirmations_and_uploads_exit_needs_info_in_round_
     assert ev_by_id["written_instruction"].status is EvidenceStatus.PRESENT
     assert "Email confirmation #104" in (ev_by_id["written_instruction"].attachment_path or "")
     assert ev_by_id["inspection_record"].status is EvidenceStatus.PRESENT
-    assert ev_by_id["inspection_record"].attachment_path is not None
+    inspection_path = ev_by_id["inspection_record"].attachment_path
+    assert inspection_path is not None
+    from pathlib import Path
+    assert Path(inspection_path).name == "inspection.pdf"
+    assert Path(inspection_path).parent.name == "inspection_record"
+    assert Path(inspection_path).exists()

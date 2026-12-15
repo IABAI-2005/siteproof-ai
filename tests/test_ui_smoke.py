@@ -387,3 +387,26 @@ def test_ui_fixes_timeout_recovery_human_labels_and_reminders_default():
     assert at.sidebar.number_input(key="sim_days").value == 0
     assert not at.sidebar.warning
     assert any("Press Check reminders" in cap.value for cap in at.sidebar.caption)
+
+
+def test_evidence_attachment_display_hides_raw_evidence_id_prefix():
+    from ui.components.case_timeline import _localize_detail
+
+    # Subdirectory storage path displays only the clean filename
+    assert _localize_detail(
+        r"Attached: C:\tmp\CASE-1\inspection_record\inspection.pdf",
+        "en",
+        evidence_id="inspection_record",
+    ) == "Attached: inspection.pdf"
+    # Legacy prefixed filename still strips the raw evidence_id prefix
+    assert _localize_detail(
+        r"Attached: C:\tmp\CASE-1\inspection_record_inspection.pdf (Signed 12/15)",
+        "en",
+        evidence_id="inspection_record",
+    ) == "Attached: inspection.pdf (Signed 12/15)"
+    # Arabic localized attachment label
+    assert _localize_detail(
+        r"Attached: C:\tmp\CASE-1\inspection_record\inspection.pdf",
+        "ar",
+        evidence_id="inspection_record",
+    ) == "مرفق: inspection.pdf"

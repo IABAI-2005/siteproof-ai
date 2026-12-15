@@ -65,11 +65,15 @@ class CoordinatorService:
             return transcriber.transcribe_with_metadata(audio_bytes, filename)
         return {"transcript": transcriber.transcribe(audio_bytes, filename), "detected_language": "unknown"}
 
-    def _store_attachment(self, case_id: str, content: bytes, filename: str) -> str:
+    def _store_attachment(self, case_id: str, content: bytes, filename: str, *, subdir: str | None = None) -> str:
         safe_name = Path(filename).name or f"attachment-{uuid4().hex[:8]}"
-        case_dir = self.evidence_dir / case_id
-        case_dir.mkdir(parents=True, exist_ok=True)
-        target = case_dir / safe_name
+        target_dir = self.evidence_dir / case_id
+        if subdir:
+            safe_subdir = Path(subdir).name
+            if safe_subdir and safe_subdir not in {".", ".."}:
+                target_dir = target_dir / safe_subdir
+        target_dir.mkdir(parents=True, exist_ok=True)
+        target = target_dir / safe_name
         target.write_bytes(content)
         return str(target)
 
@@ -358,7 +362,7 @@ class CoordinatorService:
         for ev_id, file_tuple in (evidence_files or {}).items():
             raw_bytes, raw_name = file_tuple
             validated_bytes, validated_name = self._validate_evidence_file(raw_bytes, raw_name)
-            stored_path = self._store_attachment(case_id, validated_bytes, f"{ev_id}_{validated_name}")
+            stored_path = self._store_attachment(case_id, validated_bytes, validated_name, subdir=ev_id)
             attachments.append(stored_path)
             supplied[ev_id] = stored_path
 

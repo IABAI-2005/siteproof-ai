@@ -56,7 +56,22 @@ def format_evidence_rows(evidence: list[dict[str, Any]]) -> list[dict[str, str]]
     return rows
 
 
-def _localize_detail(detail: str, lang: str) -> str:
+def _clean_attachment_display_name(raw_val: str, evidence_id: str = "") -> str:
+    suffix_note = ""
+    path_part = raw_val
+    if raw_val.endswith(")") and " (" in raw_val:
+        candidate_path, candidate_note = raw_val.rsplit(" (", 1)
+        if "\\" in candidate_path or "/" in candidate_path:
+            path_part = candidate_path
+            suffix_note = f" ({candidate_note}"
+    display_name = Path(path_part).name if ("\\" in path_part or "/" in path_part) else path_part
+    prefix = f"{evidence_id}_"
+    if evidence_id and display_name.startswith(prefix) and len(display_name) > len(prefix):
+        display_name = display_name[len(prefix):]
+    return f"{display_name}{suffix_note}"
+
+
+def _localize_detail(detail: str, lang: str, evidence_id: str = "") -> str:
     if not detail:
         return "—"
     if detail.startswith("Waived: "):
@@ -64,8 +79,7 @@ def _localize_detail(detail: str, lang: str) -> str:
     if detail.startswith("Confirmed: "):
         return t("detail_confirmed", lang, value=to_latin_digits(detail[len("Confirmed: "):]))
     if detail.startswith("Attached: "):
-        raw_val = detail[len("Attached: "):]
-        display_name = Path(raw_val).name if ("\\" in raw_val or "/" in raw_val) else raw_val
+        display_name = _clean_attachment_display_name(detail[len("Attached: "):], evidence_id=evidence_id)
         return t("detail_attached", lang, value=to_latin_digits(display_name))
     return to_latin_digits(detail)
 
@@ -283,7 +297,7 @@ def render_case_timeline(
                 if _CLAUSE_OR_BOQ_RE.match(src_raw)
                 else html.escape(evidence_source_label(src_raw, lang))
             )
-            detail_text = _localize_detail(row["detail"], lang)
+            detail_text = _localize_detail(row["detail"], lang, evidence_id=row["evidence_id"])
             ev_body_parts.append(
                 f"<tr>"
                 f"<td><strong>{html.escape(item_label)}</strong></td>"
