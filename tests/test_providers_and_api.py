@@ -631,6 +631,54 @@ def test_default_app_startup_initializes_sqlite_and_seeds_project(tmp_path):
     app.state.repository.connection.close()
 
 
+def test_startup_seed_replaces_stale_project_clauses_and_boq_for_same_project_id(tmp_path):
+    db_path = tmp_path / "stale_seed.db"
+    repository = Repository(connect(db_path))
+    repository.save_project(Project(
+        project_id="seed-project-01",
+        name="Cairo Office Fit-Out",
+        description="Old placeholder project",
+        is_seed=True,
+    ))
+    repository.save_clause(ContractClause(
+        clause_id="Clause-99.1",
+        project_id="seed-project-01",
+        title="Stale clause",
+        text="Old synthetic placeholder clause.",
+    ))
+    repository.save_boq_item(BOQItem(
+        item_code="BOQ-99",
+        project_id="seed-project-01",
+        description="Synthetic work item 99",
+        unit="nr",
+        quantity=10,
+        unit_rate=100,
+        section="General",
+    ))
+    repository.connection.close()
+
+    settings = Settings(
+        database_path=str(db_path),
+        chroma_path=str(tmp_path / "chroma"),
+        llm_api_key="",
+    )
+    app = create_app(seed_on_startup=True, settings=settings)
+    with TestClient(app) as client:
+        projects = client.get("/api/projects").json()
+        assert len(projects) == 1
+        assert projects[0]["project_id"] == "seed-project-01"
+        assert projects[0]["name"] == "New Cairo Residential Building — Block B"
+
+        docs = client.get("/api/projects/seed-project-01/documents").json()
+        clause_ids = {c["clause_id"] for c in docs["clauses"]}
+        boq_ids = {b["item_code"] for b in docs["boq_items"]}
+        assert "Clause-99.1" not in clause_ids
+        assert "BOQ-99" not in boq_ids
+        assert len(docs["clauses"]) == 20
+        assert len(docs["boq_items"]) == 30
+    app.state.repository.connection.close()
+
+
 def test_pm_action_route_forwards_return_reason_to_audit(tmp_path):
     repository = Repository(connect(tmp_path / "pm_reason.db"))
     try:
