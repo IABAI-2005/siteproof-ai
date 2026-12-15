@@ -24,6 +24,35 @@ class ScopeAgent:
             [json.loads(row["payload"]) for row in boq_items],
         )
 
+    @staticmethod
+    def _extract_clause_quantities(clause_text: str, unit: str) -> list[float]:
+        unit_pattern = re.compile(rf"(?<![\w.])(\d+(?:\.\d+)?)\s*{re.escape(unit)}\b", re.IGNORECASE)
+        explicit_pattern = re.compile(
+            r"\bquantity\b[^.\n;]*?\b(?:is|of|=|:)\s*(\d+(?:\.\d+)?)(?![\w.])",
+            re.IGNORECASE,
+        )
+        matches = unit_pattern.findall(clause_text) or explicit_pattern.findall(clause_text)
+        return [float(raw_value) for raw_value in matches]
+
+    @classmethod
+    def _find_quantity_conflicts(
+        cls,
+        clauses: list[dict],
+        boq_items: list[dict],
+    ) -> list[tuple[dict, dict, float]]:
+        conflicts: list[tuple[dict, dict, float]] = []
+        for clause in clauses:
+            clause_lower = clause["text"].casefold()
+            for boq_item in boq_items:
+                description = boq_item.get("description", "").strip().casefold()
+                unit = boq_item.get("unit", "").strip()
+                if not description or description not in clause_lower or not unit:
+                    continue
+                for contract_quantity in cls._extract_clause_quantities(clause["text"], unit):
+                    if contract_quantity != boq_item["quantity"]:
+                        conflicts.append((clause, boq_item, contract_quantity))
+        return conflicts
+
     def assess(self, project_id: str, case_id: str, instruction: InstructionRecord):
         clauses, boq_items = self._indexed_context(project_id)
         prompt = (
@@ -35,14 +64,7 @@ class ScopeAgent:
         )
         result = self.llm_client.generate_structured(prompt, ScopeAssessment)
         assessment = result if isinstance(result, ScopeAssessment) else ScopeAssessment.model_validate(result)
-        quantity_conflicts = [
-            (clause, item, contract_quantity)
-            for clause in clauses
-            for contract_quantity in map(float, re.findall(r"(?<![\w.])\d+(?:\.\d+)?", clause["text"]))
-            for item in boq_items
-            if any(word.casefold() in clause["text"].casefold() for word in item["description"].split())
-            and contract_quantity != item["quantity"]
-        ]
+        quantity_conflicts = self._find_quantity_conflicts(clauses, boq_items)
         if quantity_conflicts:
             clause, item, contract_quantity = quantity_conflicts[0]
             assessment = assessment.model_copy(update={

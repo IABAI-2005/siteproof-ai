@@ -100,3 +100,42 @@ def test_scope_agent_marks_zero_match_without_fabricating_citations():
     assert assessment.zero_match is True
     assert assessment.cited_clause_ids == []
     assert assessment.cited_boq_ids == []
+
+
+def test_scope_agent_clean_seed_project_case_is_not_marked_ambiguous():
+    from data.seed_project.seed import build_seed_payload
+    from app.ingestion.indexer import index_project
+
+    project_data, clause_data, boq_data = build_seed_payload()
+    repository = Repository(connect(":memory:"))
+    index_project(
+        Project(**project_data),
+        [ContractClause(**clause) for clause in clause_data],
+        [BOQItem(**item) for item in boq_data],
+        repository,
+    )
+    llm = Mock()
+    llm.generate_structured.return_value = ScopeAssessment(
+        scope_label=ScopeLabel.POSSIBLY_ADDITIONAL,
+        confidence=0.92,
+        rationale="Requested quantity exceeds baseline BOQ allowance.",
+        cited_clause_ids=["Clause-1.1"],
+        cited_boq_ids=["BOQ-01"],
+    )
+    instruction = InstructionRecord(
+        work="Synthetic work item 1",
+        requested_quantity=15,
+        installed_quantity=15,
+        boq_quantity=10,
+        location="Floor 1",
+        requester="Eng. A",
+        form=InstructionForm.WRITTEN,
+    )
+
+    assessment, _ = ScopeAgent(llm, repository).assess("seed-project-01", "CASE-SEED-1", instruction)
+
+    assert assessment.scope_label is ScopeLabel.POSSIBLY_ADDITIONAL
+    assert assessment.conflict_detected is False
+    assert assessment.conflict_summary is None
+    assert assessment.cited_clause_ids == ["Clause-1.1"]
+    assert assessment.cited_boq_ids == ["BOQ-01"]
