@@ -129,3 +129,4 @@
 ## Implementation Decisions Log (Autonomous Run)
 - **Skills check:** `grill-with-docs` and `improve-codebase-architecture` were not installed in `.agents/skills` (only `speckit-*` skills are in `.agents/skills`; `clean-code-guard` and `test-guard` are installed globally); applied manual architecture/spec review where missing.
 - **T026:** Used `PyMuPDF` (`fitz`) -> `pdfplumber` -> pure-Python PDF stream fallback in `app/ingestion/report_parser.py` because neither `fitz` nor `pdfplumber` is installed in the local Python environment, keeping real `reportlab` PDF extraction deterministic and dependency-free.
+- **T027:** Allowed text-only `PHOTO_CAPTION` and `SITE_REPORT` intake when no binary attachment is supplied so existing synthetic eval fixtures (`data/test_set/008.json`, `014.json`) remain compatible while enforcing strict file validation whenever bytes/filenames are uploaded.

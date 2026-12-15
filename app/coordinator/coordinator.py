@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from pathlib import Path
+import tempfile
 from uuid import uuid4
 
 from app.agents.variation_agent import VariationAgent
 from app.domain.enums import CaseStatus, ClientOutcome, ClosureReason, EvidenceStatus, InputModality, ScopeLabel, UserRole
 from app.domain.models import AgentMessage, AuditEvent, CaseRecord, EvidenceItem, InstructionRecord, ScopeAssessment
+from app.ingestion.report_parser import extract_report_text
 
 
 class CitationValidationError(ValueError):
@@ -18,16 +21,80 @@ class CoordinatorService:
     CRITICAL_FIELDS = (
         "work", "requested_quantity", "installed_quantity", "boq_quantity", "location", "requester",
     )
+    ALLOWED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".webm", ".mp4"}
+    ALLOWED_PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 
-    def __init__(self, repository, instruction_agent, scope_agent, variation_agent=None, confidence_threshold=0.75):
+    def __init__(
+        self,
+        repository,
+        instruction_agent,
+        scope_agent,
+        variation_agent=None,
+        confidence_threshold=0.75,
+        *,
+        transcriber=None,
+        evidence_dir: str | Path | None = None,
+    ):
         self.repository = repository
         self.instruction_agent = instruction_agent
         self.scope_agent = scope_agent
         self.variation_agent = variation_agent or VariationAgent()
         self.confidence_threshold = confidence_threshold
+        self.transcriber = transcriber
+        self.evidence_dir = Path(evidence_dir) if evidence_dir is not None else Path(tempfile.gettempdir()) / "siteproof_evidence"
         self._states: dict[str, dict] = {}
         self._qs_sendback_cases: set[str] = set()
         self._exports: dict[tuple[str, int], dict[str, bytes | str]] = {}
+
+    def transcribe_voice(self, audio_bytes: bytes, filename: str = "audio.wav") -> dict[str, str]:
+        if not audio_bytes:
+            raise ValueError("Audio file is empty")
+        suffix = Path(filename).suffix.lower()
+        if suffix not in self.ALLOWED_AUDIO_EXTENSIONS:
+            raise ValueError(f"Unsupported audio format '{suffix or 'unknown'}'")
+        transcriber = self.transcriber
+        if transcriber is None:
+            from app.providers.stt_whisper import WhisperTranscriber
+
+            transcriber = WhisperTranscriber()
+            self.transcriber = transcriber
+        if hasattr(transcriber, "transcribe_with_metadata"):
+            return transcriber.transcribe_with_metadata(audio_bytes, filename)
+        return {"transcript": transcriber.transcribe(audio_bytes, filename), "detected_language": "unknown"}
+
+    def _store_attachment(self, case_id: str, content: bytes, filename: str) -> str:
+        safe_name = Path(filename).name or f"attachment-{uuid4().hex[:8]}"
+        case_dir = self.evidence_dir / case_id
+        case_dir.mkdir(parents=True, exist_ok=True)
+        target = case_dir / safe_name
+        target.write_bytes(content)
+        return str(target)
+
+    def _validate_photo(self, photo_bytes: bytes | None, photo_filename: str | None) -> tuple[bytes, str]:
+        if not photo_bytes:
+            raise ValueError("Photo attachment is empty")
+        filename = photo_filename or "photo.jpg"
+        suffix = Path(filename).suffix.lower()
+        if suffix not in self.ALLOWED_PHOTO_EXTENSIONS:
+            raise ValueError(f"Unsupported photo format '{suffix or 'unknown'}'")
+        return photo_bytes, filename
+
+    @staticmethod
+    def _apply_photo_evidence(evidence: list[EvidenceItem], photo_path: str | None) -> list[EvidenceItem]:
+        if not photo_path:
+            return evidence
+        return [
+            item.model_copy(update={"status": EvidenceStatus.PRESENT, "attachment_path": photo_path})
+            if item.evidence_id == "photo" else item
+            for item in evidence
+        ]
+
+    @classmethod
+    def _existing_photo_path(cls, attachment_paths: list[str]) -> str | None:
+        for path in reversed(attachment_paths):
+            if Path(path).suffix.lower() in cls.ALLOWED_PHOTO_EXTENSIONS:
+                return path
+        return None
 
     @staticmethod
     def _new_case_id() -> str:
@@ -156,24 +223,42 @@ class CoordinatorService:
         modality: InputModality,
         raw_text: str | None = None,
         transcript_text: str | None = None,
+        photo_bytes: bytes | None = None,
+        photo_filename: str | None = None,
+        report_bytes: bytes | None = None,
+        report_filename: str | None = None,
         **kwargs,
     ) -> dict:
         case_id = self._new_case_id()
         if actor_role is not UserRole.SITE_ENGINEER:
             self._blocked(case_id, actor_role, "submit_instruction", "Only SITE_ENGINEER may submit an instruction")
             raise PermissionError("Only SITE_ENGINEER may submit an instruction")
-        text = raw_text or transcript_text or ""
+
+        attachments: list[str] = []
+        photo_path: str | None = None
+        if modality is InputModality.SITE_REPORT and (report_bytes is not None or report_filename is not None):
+            text = extract_report_text(report_bytes or b"", report_filename or "")
+            attachments.append(self._store_attachment(case_id, report_bytes or b"", report_filename or "report.txt"))
+        else:
+            if photo_bytes is not None or photo_filename is not None:
+                validated_bytes, validated_name = self._validate_photo(photo_bytes, photo_filename)
+                photo_path = self._store_attachment(case_id, validated_bytes, validated_name)
+                attachments.append(photo_path)
+            text = (transcript_text if modality is InputModality.VOICE else None) or raw_text or transcript_text or ""
+
         if not text.strip():
             self._blocked(case_id, actor_role, "submit_instruction", "Instruction text is required")
             raise ValueError("Instruction text is required")
 
         instruction = self.instruction_agent.extract(text, modality)
         scope, evidence = self.scope_agent.assess(project_id, case_id, instruction)
+        evidence = self._apply_photo_evidence(evidence, photo_path)
         self._validate_citations(project_id, case_id, actor_role, scope)
         status = CaseStatus.NEEDS_INFO if self._needs_info(instruction, scope, evidence) else CaseStatus.UNDER_REVIEW
         case = CaseRecord(
             case_id=case_id, project_id=project_id, status=status,
             raw_input_text=text, transcript_text=transcript_text, modality=modality,
+            attachment_paths=attachments,
             needs_info_prompts=self._prompts(instruction, evidence) if status is CaseStatus.NEEDS_INFO else [],
         )
         draft = self.variation_agent.generate(case_id, instruction, scope, evidence) if status is CaseStatus.UNDER_REVIEW else None
@@ -188,6 +273,8 @@ class CoordinatorService:
         actor_role: UserRole,
         structured_updates: dict,
         additional_text: str | None = None,
+        photo_bytes: bytes | None = None,
+        photo_filename: str | None = None,
         **kwargs,
     ) -> dict:
         state = self._states[case_id]
@@ -197,6 +284,13 @@ class CoordinatorService:
             raise PermissionError("Only SITE_ENGINEER may answer NEEDS_INFO")
         if case.status is not CaseStatus.NEEDS_INFO:
             raise ValueError("Case is not awaiting information")
+
+        attachments = list(case.attachment_paths)
+        photo_path = self._existing_photo_path(attachments)
+        if photo_bytes is not None or photo_filename is not None:
+            validated_bytes, validated_name = self._validate_photo(photo_bytes, photo_filename)
+            photo_path = self._store_attachment(case_id, validated_bytes, validated_name)
+            attachments.append(photo_path)
 
         instruction = state["instruction"]
         if additional_text and additional_text.strip():
@@ -216,6 +310,7 @@ class CoordinatorService:
             instruction = instruction.model_copy(update=updates)
 
         scope, evidence = self.scope_agent.assess(case.project_id, case_id, instruction)
+        evidence = self._apply_photo_evidence(evidence, photo_path)
         self._validate_citations(case.project_id, case_id, actor_role, scope)
         sendback = case_id in self._qs_sendback_cases
         round_count = case.auto_round_count if sendback else case.auto_round_count + 1
@@ -223,6 +318,7 @@ class CoordinatorService:
         status = CaseStatus.UNDER_REVIEW if max_rounds or not self._needs_info(instruction, scope, evidence) else CaseStatus.NEEDS_INFO
         updated_case = case.model_copy(update={
             "status": status, "auto_round_count": min(round_count, 3), "max_rounds_reached": max_rounds,
+            "attachment_paths": attachments,
             "needs_info_prompts": self._prompts(instruction, evidence) if status is CaseStatus.NEEDS_INFO else [],
             "updated_at": self._now(),
         })

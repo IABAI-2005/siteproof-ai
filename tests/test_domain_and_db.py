@@ -361,3 +361,107 @@ def test_us3_qs_waives_missing_evidence_only_after_max_rounds_with_reason():
     photo = next(item for item in approved["evidence"] if item.evidence_id == "photo")
     assert photo.status is EvidenceStatus.WAIVED
     assert photo.waived_reason == "Photo unavailable after three requests."
+
+
+def test_us2_modalities_voice_photo_caption_and_site_report(tmp_path):
+    from pathlib import Path
+
+    seen_texts = []
+
+    class RecordingInstruction:
+        def extract(self, text, modality):
+            seen_texts.append((modality, text))
+            return InstructionRecord(
+                work="Install concrete kerb", requested_quantity=20, installed_quantity=20,
+                boq_quantity=10, location="Zone A", requester="Ahmed", form=InstructionForm.WRITTEN,
+                field_confidences={field: 0.95 for field in ("work", "requested_quantity", "installed_quantity", "boq_quantity", "location", "requester", "form")},
+            )
+
+    class StubTranscriber:
+        def transcribe_with_metadata(self, audio_bytes, filename):
+            assert audio_bytes == b"RIFF-audio"
+            assert filename == "voice.wav"
+            return {"transcript": "raw voice note", "detected_language": "ar"}
+
+    evidence_missing_photo = [
+        EvidenceItem(
+            evidence_id=eid, case_id="CASE-1", name=eid, source="test",
+            status=EvidenceStatus.MISSING if eid == "photo" else EvidenceStatus.PRESENT,
+        )
+        for eid in ("requester_identity", "installed_quantity", "photo", "written_instruction")
+    ]
+    service, repository, _ = _coordinator_setup(evidence=evidence_missing_photo)
+    service.instruction_agent = RecordingInstruction()
+    service.transcriber = StubTranscriber()
+    service.evidence_dir = tmp_path / "evidence"
+
+    # 1. VOICE: transcribe first without running extraction, then submit edited transcript
+    transcript_result = service.transcribe_voice(b"RIFF-audio", "voice.wav")
+    assert transcript_result == {"transcript": "raw voice note", "detected_language": "ar"}
+    assert seen_texts == []
+
+    voice_case = service.submit_instruction(
+        "P-1", UserRole.SITE_ENGINEER, InputModality.VOICE,
+        transcript_text="edited voice transcript",
+    )
+    assert voice_case["case"].transcript_text == "edited voice transcript"
+    assert seen_texts[-1] == (InputModality.VOICE, "edited voice transcript")
+
+    # Reject empty or unsupported audio
+    with pytest.raises(ValueError, match="empty"):
+        service.transcribe_voice(b"", "empty.wav")
+    with pytest.raises(ValueError, match="Unsupported"):
+        service.transcribe_voice(b"data", "clip.exe")
+
+    # 2. PHOTO_CAPTION: stores photo evidence, marks photo PRESENT, extracts caption only
+    photo_case = service.submit_instruction(
+        "P-1", UserRole.SITE_ENGINEER, InputModality.PHOTO_CAPTION,
+        raw_text="Caption only text for kerb",
+        photo_bytes=b"\x89PNG\r\n\x1a\nfake-image",
+        photo_filename="site.png",
+    )
+    assert seen_texts[-1] == (InputModality.PHOTO_CAPTION, "Caption only text for kerb")
+    assert len(photo_case["case"].attachment_paths) == 1
+    saved_photo = Path(photo_case["case"].attachment_paths[0])
+    assert saved_photo.is_file()
+    photo_evidence = next(item for item in photo_case["evidence"] if item.evidence_id == "photo")
+    assert photo_evidence.status is EvidenceStatus.PRESENT
+    assert photo_evidence.attachment_path == str(saved_photo)
+    assert photo_case["case"].status is CaseStatus.UNDER_REVIEW
+
+    # Invalid photo upload must fail cleanly without creating a case
+    cases_before = repository.count("cases")
+    with pytest.raises(ValueError, match="Unsupported"):
+        service.submit_instruction(
+            "P-1", UserRole.SITE_ENGINEER, InputModality.PHOTO_CAPTION,
+            raw_text="caption", photo_bytes=b"abc", photo_filename="bad.exe",
+        )
+    assert repository.count("cases") == cases_before
+
+    # 3. SITE_REPORT: extracts report text via report_parser and rejects corrupted reports cleanly
+    report_case = service.submit_instruction(
+        "P-1", UserRole.SITE_ENGINEER, InputModality.SITE_REPORT,
+        report_bytes=b"Daily report: install 20m kerb in Zone A",
+        report_filename="daily.txt",
+    )
+    assert seen_texts[-1] == (InputModality.SITE_REPORT, "Daily report: install 20m kerb in Zone A")
+    assert len(report_case["case"].attachment_paths) == 1
+
+    cases_before = repository.count("cases")
+    with pytest.raises(ValueError, match="Invalid or corrupted PDF"):
+        service.submit_instruction(
+            "P-1", UserRole.SITE_ENGINEER, InputModality.SITE_REPORT,
+            report_bytes=b"corrupt", report_filename="broken.pdf",
+        )
+    assert repository.count("cases") == cases_before
+
+    # 4. NEEDS_INFO photo upload marks photo PRESENT and resolves case to UNDER_REVIEW
+    assert voice_case["case"].status is CaseStatus.NEEDS_INFO
+    resolved = service.submit_needs_info(
+        voice_case["case"].case_id, UserRole.SITE_ENGINEER, {},
+        photo_bytes=b"\xff\xd8\xff\xe0jpeg-bytes", photo_filename="proof.jpg",
+    )
+    assert resolved["case"].status is CaseStatus.UNDER_REVIEW
+    resolved_photo = next(item for item in resolved["evidence"] if item.evidence_id == "photo")
+    assert resolved_photo.status is EvidenceStatus.PRESENT
+    assert resolved_photo.attachment_path is not None
