@@ -566,3 +566,20 @@ def test_reminders_reflex_fires_for_needs_info_and_sent_client_only_and_deduplic
     ]
     assert len(reminder_audits) == 2
     assert len(repository.list_reminders("P-1")) == 2
+
+
+def test_critical_fields_include_form_and_allow_missing_boq_quantity():
+    assert set(CoordinatorService.CRITICAL_FIELDS) == {
+        "work", "requested_quantity", "installed_quantity", "location", "requester", "form",
+    }
+    no_boq = InstructionRecord(
+        work="Custom unlisted fixture", requested_quantity=5, installed_quantity=5,
+        boq_quantity=None, location="Lobby", requester="Eng. A", form=InstructionForm.WRITTEN,
+        field_confidences={f: 0.95 for f in ("work", "requested_quantity", "installed_quantity", "location", "requester", "form")},
+    )
+    service, _, _ = _coordinator_setup(instruction=no_boq)
+    assert service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="custom")["case"].status is CaseStatus.UNDER_REVIEW
+
+    unknown_form = no_boq.model_copy(update={"form": InstructionForm.UNKNOWN})
+    service_unknown, _, _ = _coordinator_setup(instruction=unknown_form)
+    assert service_unknown.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="custom")["case"].status is CaseStatus.NEEDS_INFO

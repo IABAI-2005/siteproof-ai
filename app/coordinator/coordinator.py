@@ -8,7 +8,7 @@ import tempfile
 from uuid import uuid4
 
 from app.agents.variation_agent import VariationAgent
-from app.domain.enums import CaseStatus, ClientOutcome, ClosureReason, EvidenceStatus, InputModality, ScopeLabel, UserRole
+from app.domain.enums import CaseStatus, ClientOutcome, ClosureReason, EvidenceStatus, InputModality, InstructionForm, ScopeLabel, UserRole
 from app.domain.models import AgentMessage, AuditEvent, CaseRecord, EvidenceItem, InstructionRecord, ScopeAssessment
 from app.ingestion.report_parser import extract_report_text
 
@@ -19,7 +19,7 @@ class CitationValidationError(ValueError):
 
 class CoordinatorService:
     CRITICAL_FIELDS = (
-        "work", "requested_quantity", "installed_quantity", "boq_quantity", "location", "requester",
+        "work", "requested_quantity", "installed_quantity", "location", "requester", "form",
     )
     ALLOWED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".webm", ".mp4"}
     ALLOWED_PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
@@ -148,12 +148,16 @@ class CoordinatorService:
     @classmethod
     def _low_confidence_critical_field(cls, instruction: InstructionRecord, threshold: float) -> bool:
         confidences = instruction.field_confidences
-        return any(
-            field in instruction.missing_fields
-            or getattr(instruction, field) in (None, "")
-            or confidences.get(field, 0.0) < threshold
-            for field in cls.CRITICAL_FIELDS
-        )
+        for field in cls.CRITICAL_FIELDS:
+            if field in instruction.missing_fields:
+                return True
+            field_val = getattr(instruction, field)
+            if field == "form":
+                if field_val is InstructionForm.UNKNOWN or confidences.get("form", 1.0) < threshold:
+                    return True
+            elif field_val in (None, "") or confidences.get(field, 0.0) < threshold:
+                return True
+        return False
 
     @staticmethod
     def _missing_non_verbal_evidence(instruction: InstructionRecord, evidence: list[EvidenceItem]) -> bool:
