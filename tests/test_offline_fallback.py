@@ -101,6 +101,37 @@ def test_extract_reads_arabic_instruction_fields():
     assert instruction.form.value == "verbal"
 
 
+def test_extract_reads_egyptian_plastering_synonym_and_zero_installed():
+    instruction = deterministic_extract(
+        "المهندس أحمد طلب شفهياً إضافة 30 متر مربع بياض أسمنتي في الدور الأرضي بلوك B، "
+        "الكمية المنفذة صفر، محتاجين أمر تغييري."
+    )
+
+    assert not instruction.work.startswith("Plastering:")
+    assert "بلوك B" in instruction.location
+    assert "الكمية المنفذة" not in instruction.location
+    assert instruction.requested_quantity == 30.0
+    assert instruction.installed_quantity == 0.0
+    assert instruction.requester.startswith("المهندس أحمد")
+    assert "طلب" not in instruction.requester
+    assert instruction.missing_fields == []
+
+
+def test_arabic_plastering_synonym_reaches_plastering_boq(tmp_path):
+    repository = Repository(connect(tmp_path / "arabic-synonym.db"))
+    ensure_seed_project(repository, chroma_path=str(tmp_path / "chroma"))
+    instruction = deterministic_extract(
+        "المهندس أحمد طلب شفهياً إضافة 30 متر مربع بياض أسمنتي في الدور الأرضي بلوك B، "
+        "الكمية المنفذة صفر، محتاجين أمر تغييري."
+    )
+
+    scope, _evidence = deterministic_assess(repository, "seed-project-01", "CASE-AR-2", instruction)
+
+    assert scope.cited_boq_ids == ["BOQ-08"]
+    assert "Clause-4.1" in scope.cited_clause_ids
+    assert "BOQ-06" not in scope.cited_boq_ids
+
+
 def test_daily_quota_is_not_retried(monkeypatch):
     sleeps: list[float] = []
     monkeypatch.setattr("time.sleep", lambda seconds: sleeps.append(seconds))

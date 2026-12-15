@@ -35,7 +35,7 @@ _LOCATION_RE = re.compile(
 _ARABIC_LOCATION_RE = re.compile(
     r"(?:في|بـ|ب)\s+(?:ال)?"
     r"((?:بلوك|مبنى|دور|منطقة|قبو|سطح|شقة|وحدة|غرفة|موقع|مدخل|سلم|مطبخ|حمام|واجهة)"
-    r"[\u0600-\u06FF0-9\s,/#\-]{0,70})"
+    r"[^،؛.,;!?\n]{0,70})"
 )
 
 _REQUESTER_RE = re.compile(
@@ -47,7 +47,16 @@ _REQUESTER_BY_RE = re.compile(
     r"([A-Z][a-zA-Z'’\-]+(?:\s+[A-Z][a-zA-Z'’\-]+){0,2})"
 )
 _ARABIC_REQUESTER_RE = re.compile(
-    r"(?:المهندس|مهندس|م\.)\s*([\u0600-\u06FF]+(?:\s+[\u0600-\u06FF]+){0,2})"
+    r"(?:المهندس|مهندس|م\.)\s*"
+    r"([\u0600-\u06FF]+(?:\s+(?!(?:طلب|طلبت|قال|قالت|أمر|محتاج|محتاجين|عايز|عاوز|يريد|"
+    r"مطلوب|إضافة|اضافة|تم|سيتم|هو|هي)\s)[\u0600-\u06FF]+){0,2})"
+)
+# Zero installed quantity is stated in words rather than digits in Arabic site notes.
+_ZERO_INSTALLED_RE = re.compile(
+    r"(?:المنفذ(?:ة|ه)?|تم\s+تنفيذ|installed|executed|completed)"
+    r"[^\d\u0660-\u0669]{0,25}"
+    r"(?:صفر|زيرو|none|zero|0(?![\d.,]))",
+    re.IGNORECASE,
 )
 
 _WRITTEN_TERMS = (
@@ -71,7 +80,7 @@ _WITHIN_TERMS = (
 
 _ENGLISH_TRADE_HINTS = {
     "blockwork": ("blockwork", "masonry", "طوب", "بلوك"),
-    "plastering": ("plaster", "plastering", "محارة"),
+    "plastering": ("plaster", "plastering", "محارة", "بياض", "لياسة"),
     "painting": ("paint", "painting", "دهان"),
     "tiling": ("tile", "tiling", "ceramic", "porcelain", "سيراميك", "بلاط"),
     "waterproofing": ("waterproof", "membrane", "عزل"),
@@ -125,6 +134,11 @@ def _english_trade_hint(text: str) -> str:
     return ""
 
 
+def _trade_term_present(hint: str, text: str) -> bool:
+    lowered = text.casefold()
+    return any(term in lowered for term in _ENGLISH_TRADE_HINTS.get(hint, ()))
+
+
 def _quantity_matches(text: str) -> list[tuple[float, str, str]]:
     matches: list[tuple[float, str, str]] = []
     for match in _QUANTITY_RE.finditer(_latin_digits(text)):
@@ -141,6 +155,8 @@ def _quantity_matches(text: str) -> list[tuple[float, str, str]]:
         else:
             role = "requested"
         matches.append((value, raw_unit.casefold(), role))
+    if not any(role == "installed" for _value, _unit, role in matches) and _ZERO_INSTALLED_RE.search(text):
+        matches.append((0.0, "unit", "installed"))
     return matches
 
 
@@ -190,7 +206,7 @@ def deterministic_extract(text: str, modality: InputModality = InputModality.TEX
     location = _extract_location(normalized) or "Unknown"
     trade_source = work.replace(location, "") if location != "Unknown" else work
     trade_hint = _english_trade_hint(trade_source)
-    if trade_hint and trade_hint not in work.casefold() and re.search(r"[A-Za-z]", work):
+    if trade_hint and not _trade_term_present(trade_hint, work) and re.search(r"[A-Za-z]", work):
         work = f"{trade_hint.capitalize()}: {work}"
 
     quantities = _quantity_matches(normalized)
