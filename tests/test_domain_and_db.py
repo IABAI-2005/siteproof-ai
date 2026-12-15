@@ -465,3 +465,61 @@ def test_us2_modalities_voice_photo_caption_and_site_report(tmp_path):
     resolved_photo = next(item for item in resolved["evidence"] if item.evidence_id == "photo")
     assert resolved_photo.status is EvidenceStatus.PRESENT
     assert resolved_photo.attachment_path is not None
+
+
+def test_us5_pm_client_gates_return_exports_and_outcomes():
+    from app.domain.enums import ClientOutcome, ClosureReason
+
+    def _case_in_pm_approval():
+        service, repository, _ = _coordinator_setup()
+        case_id = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")["case"].case_id
+        service.qs_review_action(case_id, UserRole.QS, "APPROVE_TO_PM")
+        return service, repository, case_id
+
+    # PM gate enforcement & RETURN_TO_QS with reason
+    service, _, case_id = _case_in_pm_approval()
+    with pytest.raises(PermissionError):
+        service.pm_review_action(case_id, UserRole.QS, "APPROVE_AND_SUBMIT")
+    returned = service.pm_review_action(case_id, UserRole.PM, "RETURN_TO_QS", reason="Clarify clause reference")
+    assert returned["case"].status is CaseStatus.UNDER_REVIEW
+
+    # Re-approve to PM -> APPROVE_AND_SUBMIT -> exports + Mark Sent + Client Accepted
+    service.qs_review_action(case_id, UserRole.QS, "APPROVE_TO_PM")
+    submitted = service.pm_review_action(case_id, UserRole.PM, "APPROVE_AND_SUBMIT")
+    assert submitted["case"].status is CaseStatus.SUBMITTED
+    assert submitted["case"].client_sent_at is None
+    assert service.get_export(case_id, "md").startswith("# Variation Request")
+    assert service.get_export(case_id, "pdf").startswith(b"%PDF-")
+
+    with pytest.raises(PermissionError):
+        service.mark_sent_to_client(case_id, UserRole.SITE_ENGINEER)
+    sent = service.mark_sent_to_client(case_id, UserRole.PM)
+    assert sent["case"].status is CaseStatus.AWAITING_CLIENT
+    assert sent["case"].client_sent_at is not None
+
+    with pytest.raises(PermissionError):
+        service.record_client_response(case_id, UserRole.SITE_ENGINEER, ClientOutcome.ACCEPTED)
+    accepted = service.record_client_response(case_id, UserRole.QS, ClientOutcome.ACCEPTED)
+    assert accepted["case"].status is CaseStatus.CLOSED
+    assert accepted["case"].closure_reason is ClosureReason.CLIENT_ACCEPTED
+
+    # Client Rejected and Client Revised (Close vs Reopen preserving v1 alongside v2)
+    for outcome, expected_reason in (
+        (ClientOutcome.REJECTED, ClosureReason.CLIENT_REJECTED),
+        (ClientOutcome.REVISED, ClosureReason.CLIENT_REVISED_CLOSED),
+    ):
+        svc, _, cid = _case_in_pm_approval()
+        svc.pm_review_action(cid, UserRole.PM, "APPROVE_AND_SUBMIT")
+        svc.mark_sent_to_client(cid, UserRole.QS)
+        closed = svc.record_client_response(cid, UserRole.PM, outcome, reopen_for_revision=False)
+        assert closed["case"].status is CaseStatus.CLOSED
+        assert closed["case"].closure_reason is expected_reason
+
+    svc_reopen, _, cid_reopen = _case_in_pm_approval()
+    svc_reopen.pm_review_action(cid_reopen, UserRole.PM, "APPROVE_AND_SUBMIT")
+    svc_reopen.mark_sent_to_client(cid_reopen, UserRole.PM)
+    reopened = svc_reopen.record_client_response(
+        cid_reopen, UserRole.PM, ClientOutcome.REVISED, reopen_for_revision=True, notes="Client asked for updated qty",
+    )
+    assert reopened["case"].status is CaseStatus.UNDER_REVIEW
+    assert [draft.version for draft in reopened["drafts"]] == [1, 2]

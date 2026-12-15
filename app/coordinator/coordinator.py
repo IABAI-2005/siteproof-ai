@@ -482,7 +482,7 @@ class CoordinatorService:
         self._save_audit(case_id, actor_role, action, from_status=case.status, to_status=target, reason=reason)
         return self._detail(case_id)
 
-    def pm_review_action(self, case_id: str, actor_role: UserRole, action: str) -> dict:
+    def pm_review_action(self, case_id: str, actor_role: UserRole, action: str, reason: str | None = None) -> dict:
         state = self._states[case_id]
         case = state["case"]
         if actor_role is not UserRole.PM:
@@ -505,7 +505,7 @@ class CoordinatorService:
             raise ValueError(f"Unsupported PM action: {action}")
         updated_case = case.model_copy(update={"status": target, "updated_at": self._now()})
         self._persist_state(updated_case, state["instruction"], state["scope"], state["evidence"], state.get("draft"))
-        self._save_audit(case_id, actor_role, action, from_status=case.status, to_status=target)
+        self._save_audit(case_id, actor_role, action, from_status=case.status, to_status=target, reason=reason)
         return self._detail(case_id)
 
     def get_export(self, case_id: str, format: str = "md", version: int | None = None):
