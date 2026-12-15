@@ -17,12 +17,12 @@ Copy-Item .env.example .env
 
 ## Configuration & Provider Switching (`.env`)
 
-All runtime settings are loaded by `app.config.Settings` from `.env` (template in `.env.example`):
+All runtime settings are loaded by `app.config.Settings` from `.env` (template in `.env.example`). No model names or secrets are hardcoded in application code; `.env.example` is the single place that defines the default `LLM_MODEL` (`gemini-3.5-flash`), and starting an LLM client without `LLM_MODEL` set in `.env` raises a clear configuration error.
 
-| Variable | Default (`.env.example`) | Purpose |
+| Variable | Template (`.env.example`) | Purpose |
 | --- | --- | --- |
 | `LLM_PROVIDER` | `gemini` | `gemini` or `openai` (swappable without changing agent code) |
-| `LLM_MODEL` | see `.env.example` | Provider model identifier |
+| `LLM_MODEL` | `gemini-3.5-flash` | Required provider model identifier (read from `.env` only) |
 | `LLM_API_KEY` | `your_key_here` | Provider API key |
 | `OPENAI_BASE_URL` | *(empty)* | Optional base URL for OpenAI-compatible endpoints |
 | `WHISPER_MODEL_SIZE` | `small` | Local `faster-whisper` model size |
@@ -66,6 +66,8 @@ python -m pytest -q --basetemp="$env:TEMP\pytest-run"
 ## Evaluation Harness (`eval/run_eval.py`)
 
 `eval/run_eval.py` executes the exact same `CoordinatorService.submit_instruction` and `submit_needs_info` path as the API/UI alongside `eval/baselines.py`, caching every LLM response under `.eval_cache/` via `eval/cache.py`.
+
+> **Dataset provenance:** Every case in `data/dev_set/` and `data/test_set/` is **author-labelled (single author, not independently verified)** against the synthetic residential building project in `data/seed_project/`.
 
 ```powershell
 # Dev-only threshold sweep (data/dev_set/, excluded from test metrics)

@@ -7,11 +7,11 @@ class Settings(BaseSettings):
     """Runtime configuration shared by the application components."""
 
     llm_provider: str = "gemini"
-    llm_model: str = "gemini-3.5-flash"
+    llm_model: str = ""
     llm_api_key: str = ""
     openai_base_url: str = ""
-    whisper_model_size: str = "small"
-    embedding_model: str = "all-MiniLM-L6-v2"
+    whisper_model_size: str = ""
+    embedding_model: str = ""
     confidence_threshold: float = 0.75
     needs_info_reminder_days: int = 2
     awaiting_client_reminder_days: int = 5
@@ -24,3 +24,10 @@ class Settings(BaseSettings):
         case_sensitive=False,
         extra="ignore",
     )
+
+    def require_llm_model(self) -> str:
+        """Return the configured LLM model name or raise a clear configuration error."""
+        model = self.llm_model.strip()
+        if not model:
+            raise ValueError("LLM_MODEL is required. Set LLM_MODEL in .env (see .env.example).")
+        return model

@@ -145,14 +145,16 @@ def _restore_map_fields(payload: Any, map_paths: list[tuple[str, ...]]) -> Any:
 
 
 class GeminiClient:
-    def __init__(self, api_key: str, model: str = "gemini-3.5-flash"):
+    def __init__(self, api_key: str, model: str):
         if not api_key:
             raise ValueError("Gemini API key is required")
+        if not model or not model.strip():
+            raise ValueError("Gemini model name is required; set LLM_MODEL in .env (see .env.example).")
         try:
             from google import genai
         except ImportError as error:
             raise RuntimeError("Install google-genai to use GeminiClient") from error
-        self.model = model
+        self.model = model.strip()
         self._client = genai.Client(api_key=api_key)
 
     def generate_text(self, prompt: str) -> str:

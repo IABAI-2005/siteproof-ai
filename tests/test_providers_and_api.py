@@ -9,11 +9,25 @@ from app.domain.enums import EvidenceStatus, InstructionForm, ScopeLabel
 from app.domain.models import BOQItem, ContractClause, EvidenceItem, InstructionRecord, Project, ScopeAssessment
 
 
-def test_default_settings_use_gemini_and_standard_confidence_threshold():
-    settings = Settings()
-    assert settings.llm_model
-    assert settings.llm_provider in {"gemini", "openai"}
-    assert settings.confidence_threshold == 0.75
+def test_default_settings_read_model_from_env_without_hardcoded_default(monkeypatch):
+    import pytest
+
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+    monkeypatch.delenv("EMBEDDING_MODEL", raising=False)
+    monkeypatch.delenv("WHISPER_MODEL_SIZE", raising=False)
+
+    bare = Settings(_env_file=None)
+    assert bare.llm_model == ""
+    assert bare.embedding_model == ""
+    assert bare.whisper_model_size == ""
+    assert bare.llm_provider in {"gemini", "openai"}
+    assert bare.confidence_threshold == 0.75
+    with pytest.raises(ValueError, match="LLM_MODEL"):
+        bare.require_llm_model()
+
+    monkeypatch.setenv("LLM_MODEL", "env-configured-model")
+    configured = Settings(_env_file=None)
+    assert configured.require_llm_model() == "env-configured-model"
 
 
 def test_rate_limit_retry():
@@ -59,8 +73,13 @@ def test_llm_factory_dispatches_configured_provider_and_rejects_unknown(monkeypa
     assert isinstance(openai_client, StubOpenAI)
     assert captured["openai"] == ("test-key-2", "configured-b", "http://localhost:8000/v1")
 
+    with pytest.raises(ValueError, match="LLM_MODEL"):
+        llm_factory.create_llm_client(Settings(
+            _env_file=None, llm_provider="gemini", llm_model="", llm_api_key="test-key-1",
+        ))
+
     with pytest.raises(ValueError, match="Unsupported LLM provider"):
-        llm_factory.create_llm_client(Settings(llm_provider="unknown-provider"))
+        llm_factory.create_llm_client(Settings(_env_file=None, llm_provider="unknown-provider"))
 
 
 def test_llm_clients_gemini_and_openai_with_mocked_sdks(monkeypatch):
@@ -96,6 +115,8 @@ def test_llm_clients_gemini_and_openai_with_mocked_sdks(monkeypatch):
 
     with pytest.raises(ValueError, match="API key is required"):
         GeminiClient("", "configured-model")
+    with pytest.raises(ValueError, match="model name is required"):
+        GeminiClient("test-key", "")
 
     gemini = GeminiClient("test-key", "configured-model")
     assert gemini.generate_text("hello") == "echo:configured-model:hello"
