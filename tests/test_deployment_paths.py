@@ -75,3 +75,27 @@ def test_voice_transcription_unavailable_returns_actionable_422():
 
     assert response.status_code == 422
     assert "paste the transcript" in response.json()["detail"].lower()
+
+
+def test_embedded_api_url_resolution(monkeypatch):
+    from ui import embedded_api
+
+    monkeypatch.delenv("SITEPROOF_API_URL", raising=False)
+    assert embedded_api.api_base_url() == "http://127.0.0.1:8000"
+    assert embedded_api._is_local("http://localhost:8000") is True
+
+    monkeypatch.setenv("SITEPROOF_API_URL", "https://siteproof.example.com/")
+    assert embedded_api.api_base_url() == "https://siteproof.example.com"
+    assert embedded_api._is_local("https://siteproof.example.com") is False
+
+
+def test_embedded_api_does_not_start_for_remote_backend(monkeypatch):
+    from ui import embedded_api
+
+    calls = {"thread": 0}
+    monkeypatch.setattr(embedded_api.threading, "Thread", lambda *a, **k: calls.__setitem__("thread", calls["thread"] + 1))
+    monkeypatch.setenv("SITEPROOF_API_URL", "https://siteproof.example.com")
+
+    embedded_api.ensure_api_running()
+
+    assert calls["thread"] == 0

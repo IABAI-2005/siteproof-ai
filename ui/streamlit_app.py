@@ -244,6 +244,10 @@ def render_app(api_client: SiteProofAPIClient | None = None) -> None:
     import streamlit as st
 
     st.set_page_config(page_title="SiteProof AI", layout="wide")
+    if api_client is None:
+        from ui.embedded_api import ensure_api_running
+
+        ensure_api_running()
     client = api_client or SiteProofAPIClient()
 
     brand_slot = st.sidebar.empty()

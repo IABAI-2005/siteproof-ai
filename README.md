@@ -70,6 +70,16 @@ Start the passwordless 3-role Streamlit UI (points to `SITEPROOF_API_URL`, defau
 streamlit run ui/streamlit_app.py
 ```
 
+### Deploying from GitHub (single public link)
+
+Streamlit Community Cloud can run this repository directly and give you one stable public URL:
+
+1. Sign in at `https://share.streamlit.io` with GitHub (the repository is public).
+2. **New app** -> repository `IABAI-2005/siteproof-ai` -> branch `main` -> main file `ui/streamlit_app.py` -> **Deploy**.
+3. Leave secrets empty for the offline demo, or add `LLM_PROVIDER`, `LLM_MODEL`, and `LLM_API_KEY` under **Advanced settings** to use the live provider.
+
+`requirements.txt` pins the hosting stack. On hosts that start only the Streamlit process, `ui/embedded_api.py` starts the FastAPI backend on a loopback port inside the same process, so a single app serves both layers. Set `SITEPROOF_EMBEDDED_API=0` to disable it when a separate API is deployed. Hosted storage is ephemeral: SQLite is reseeded on restart and exports live in memory.
+
 ### API Surface (`app/api/routes/`)
 
 - **Projects (`projects.py`)**: `GET /api/projects`, `POST /api/projects` (multipart Contract PDF + BOQ CSV/XLSX + optional `column_mapping` JSON), `GET /api/projects/{project_id}/documents`

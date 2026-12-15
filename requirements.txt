@@ -1,0 +1,14 @@
+# Runtime dependencies for single-service hosting (Streamlit Community Cloud).
+# Voice transcription (faster-whisper) and the optional vector store
+# (chromadb / sentence-transformers) are intentionally excluded: the app falls
+# back to SQLite retrieval and returns an actionable 422 when voice is requested.
+fastapi>=0.115
+uvicorn>=0.30
+pydantic>=2.8
+pydantic-settings>=2.4
+python-multipart>=0.0.9
+httpx>=0.27
+streamlit>=1.57
+reportlab>=4.2
+pymupdf>=1.24
+openpyxl>=3.1
