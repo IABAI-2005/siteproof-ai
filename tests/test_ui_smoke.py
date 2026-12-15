@@ -76,3 +76,33 @@ def test_timeline_component_formats_evidence_warnings_override_diff_and_messages
     timeline = format_audit_timeline(case_detail["audit_events"])
     assert len(timeline) == 1
     assert timeline[0]["override_diff"] == diff
+
+
+def test_engineer_view_payload_builders_and_read_only_stage_guard():
+    from ui.views.engineer_view import (
+        build_intake_request,
+        build_needs_info_request,
+        engineer_can_respond,
+    )
+
+    text_payload = build_intake_request("seed-project-01", "TEXT", raw_text="Add 10 outlets")
+    assert text_payload["actor_role"] == "SITE_ENGINEER"
+    assert text_payload["modality"] == "TEXT"
+    assert text_payload["raw_text"] == "Add 10 outlets"
+
+    voice_payload = build_intake_request("seed-project-01", "VOICE", transcript_text="Edited transcript")
+    assert voice_payload["modality"] == "VOICE"
+    assert voice_payload["transcript_text"] == "Edited transcript"
+
+    ni_payload = build_needs_info_request(
+        requester="Eng. Tarek", installed_quantity="12", additional_text="",
+    )
+    assert ni_payload == {
+        "actor_role": "SITE_ENGINEER",
+        "structured_updates": {"requester": "Eng. Tarek", "installed_quantity": 12.0},
+        "additional_text": None,
+    }
+
+    assert engineer_can_respond({"status": "NEEDS_INFO"}) is True
+    for locked_status in ("UNDER_REVIEW", "PM_APPROVAL", "SUBMITTED", "AWAITING_CLIENT", "CLOSED"):
+        assert engineer_can_respond({"status": locked_status}) is False
