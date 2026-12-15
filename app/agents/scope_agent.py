@@ -76,10 +76,15 @@ class ScopeAgent:
                 "cited_clause_ids": list(dict.fromkeys([*assessment.cited_clause_ids, clause["clause_id"]])),
                 "cited_boq_ids": list(dict.fromkeys([*assessment.cited_boq_ids, item["item_code"]])),
             })
-        return assessment, self._build_evidence(case_id, instruction, clauses)
+        return assessment, self._build_evidence(case_id, instruction, clauses, assessment.cited_clause_ids)
 
     @staticmethod
-    def _build_evidence(case_id: str, instruction: InstructionRecord, clauses: list[dict]) -> list[EvidenceItem]:
+    def _build_evidence(
+        case_id: str,
+        instruction: InstructionRecord,
+        clauses: list[dict],
+        cited_clause_ids: list[str] | None = None,
+    ) -> list[EvidenceItem]:
         def status_for(value) -> EvidenceStatus:
             return EvidenceStatus.PRESENT if value not in (None, "") else EvidenceStatus.MISSING
 
@@ -103,4 +108,17 @@ class ScopeAgent:
             source="contract" if written_required else "case intake",
             status=EvidenceStatus.MISSING if instruction.form.value == "verbal" else EvidenceStatus.PRESENT,
         ))
+        seen_ids = {item.evidence_id for item in evidence}
+        cited_set = set(cited_clause_ids or [])
+        for clause in clauses:
+            if clause["clause_id"] not in cited_set:
+                continue
+            for hint in clause.get("required_evidence_hints", []):
+                if hint and hint not in seen_ids:
+                    seen_ids.add(hint)
+                    evidence.append(EvidenceItem(
+                        evidence_id=hint, case_id=case_id,
+                        name=hint.replace("_", " ").capitalize(),
+                        source=clause["clause_id"], status=EvidenceStatus.MISSING,
+                    ))
         return evidence

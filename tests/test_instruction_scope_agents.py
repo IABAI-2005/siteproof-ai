@@ -139,3 +139,30 @@ def test_scope_agent_clean_seed_project_case_is_not_marked_ambiguous():
     assert assessment.conflict_summary is None
     assert assessment.cited_clause_ids == ["Clause-1.1"]
     assert assessment.cited_boq_ids == ["BOQ-01"]
+
+
+def test_scope_agent_appends_clause_mandated_evidence_hints_to_hybrid_checklist():
+    repository = _indexed_repository("Variation claims require signed site diary.")
+    repository.save_clause(ContractClause(
+        clause_id="Clause-2.5", project_id="P-1", title="Site Diary",
+        text="Variation claims require signed site diary.",
+        required_evidence_hints=["site_diary_entry", "written_instruction"],
+    ))
+    llm = Mock()
+    llm.generate_structured.return_value = ScopeAssessment(
+        scope_label=ScopeLabel.POSSIBLY_ADDITIONAL,
+        confidence=0.9,
+        rationale="Additional scope per Clause-2.5.",
+        cited_clause_ids=["Clause-2.5"],
+        cited_boq_ids=["BOQ-1"],
+    )
+    instruction = InstructionRecord(
+        work="Extra trench", requested_quantity=5, installed_quantity=5,
+        location="Zone B", requester="Eng. A", form=InstructionForm.WRITTEN,
+    )
+
+    _, evidence = ScopeAgent(llm, repository).assess("P-1", "CASE-HYB", instruction)
+    ids = {item.evidence_id: item for item in evidence}
+    assert {"requester_identity", "installed_quantity", "photo", "written_instruction", "site_diary_entry"} <= set(ids)
+    assert ids["site_diary_entry"].source == "Clause-2.5"
+    assert ids["site_diary_entry"].status is EvidenceStatus.MISSING
