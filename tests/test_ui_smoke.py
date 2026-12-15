@@ -177,3 +177,36 @@ def test_pm_view_queue_filtering_and_action_payloads():
         "reopen_for_revision": True,
         "notes": "Revise qty",
     }
+
+
+def test_streamlit_shell_helpers_and_api_client_adapter(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.api.main import create_app
+    from app.db.database import connect
+    from app.db.repository import Repository
+    from ui.streamlit_app import SiteProofAPIClient, build_column_mapping_json
+
+    mapping_str = build_column_mapping_json(
+        item_code="code", description="desc", unit="unit",
+        quantity="qty", unit_rate="rate", section="loc",
+    )
+    import json
+    assert json.loads(mapping_str) == {
+        "item_code": "code",
+        "description": "desc",
+        "unit": "unit",
+        "quantity": "qty",
+        "unit_rate": "rate",
+        "section": "loc",
+    }
+
+    repository = Repository(connect(tmp_path / "ui_shell.db"))
+    try:
+        app = create_app(repository=repository, seed_on_startup=True, chroma_path=str(tmp_path / "chroma"))
+        with TestClient(app) as client:
+            api = SiteProofAPIClient(http_client=client)
+            projects = api.list_projects()
+            assert [p["project_id"] for p in projects] == ["seed-project-01"]
+            assert api.list_reminders("seed-project-01") == []
+    finally:
+        repository.connection.close()
