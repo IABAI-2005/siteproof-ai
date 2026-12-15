@@ -1,7 +1,7 @@
 """Case lifecycle endpoints backed by the shared CoordinatorService."""
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from fastapi.encoders import jsonable_encoder
 
 from app.domain.enums import ClientOutcome, InputModality, UserRole
@@ -26,6 +26,19 @@ class NeedsInfoSubmission(BaseModel):
 class ActionRequest(BaseModel):
     actor_role: UserRole
     action: str | None = None
+
+
+class QSActionRequest(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    actor_role: UserRole
+    action: str
+    override_scope_label: str | None = None
+    override_clause_ids: list[str] | None = None
+    override_boq_ids: list[str] | None = None
+    draft_markdown: str | None = None
+    waive_evidence_ids: list[str] | None = None
+    reason: str | None = None
 
 
 class ClientResponseRequest(BaseModel):
@@ -78,8 +91,17 @@ def submit_needs_info(case_id: str, body: NeedsInfoSubmission, request: Request)
 
 
 @router.post("/cases/{case_id}/qs-action")
-def qs_action(case_id: str, body: ActionRequest, request: Request):
-    return _call(_service(request).qs_review_action, case_id, body.actor_role, body.action)
+def qs_action(case_id: str, body: QSActionRequest, request: Request):
+    return _call(
+        _service(request).qs_review_action, case_id, body.actor_role, body.action,
+        override_scope_label=body.override_scope_label,
+        override_clause_ids=body.override_clause_ids,
+        override_boq_ids=body.override_boq_ids,
+        draft_markdown=body.draft_markdown,
+        waive_evidence_ids=body.waive_evidence_ids,
+        reason=body.reason,
+        **(body.model_extra or {}),
+    )
 
 
 @router.post("/cases/{case_id}/pm-action")

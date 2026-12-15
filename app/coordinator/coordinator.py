@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from app.agents.variation_agent import VariationAgent
-from app.domain.enums import CaseStatus, ClientOutcome, ClosureReason, InputModality, ScopeLabel, UserRole
+from app.domain.enums import CaseStatus, ClientOutcome, ClosureReason, EvidenceStatus, InputModality, ScopeLabel, UserRole
 from app.domain.models import AgentMessage, AuditEvent, CaseRecord, EvidenceItem, InstructionRecord, ScopeAssessment
 
 
@@ -132,6 +132,8 @@ class CoordinatorService:
 
     def _persist_state(self, case: CaseRecord, instruction: InstructionRecord, scope: ScopeAssessment, evidence: list[EvidenceItem], draft=None) -> None:
         self.repository.save_case(case)
+        for item in evidence:
+            self.repository.save_evidence(item)
         if draft is not None:
             self.repository.save_draft(draft)
         self._states[case.case_id] = {
@@ -228,26 +230,158 @@ class CoordinatorService:
         self._save_audit(case_id, actor_role, "submit_needs_info", from_status=case.status, to_status=status)
         return self._detail(case_id)
 
-    def qs_review_action(self, case_id: str, actor_role: UserRole, action: str, **kwargs) -> dict:
+    @staticmethod
+    def _draft_contradicts_instruction(markdown: str, instruction: InstructionRecord) -> bool:
+        """Reject explicit summary fields that disagree with the recorded instruction."""
+        import re
+
+        fields = {
+            "work": instruction.work,
+            "requested quantity": str(instruction.requested_quantity),
+            "installed quantity": str(instruction.installed_quantity),
+            "location": instruction.location,
+            "requester": instruction.requester,
+        }
+        for label, expected in fields.items():
+            match = re.search(rf"(?im)^\s*{re.escape(label)}\s*:\s*(.*?)\s*$", markdown)
+            if match:
+                actual = match.group(1).strip()
+                if label.endswith("quantity"):
+                    try:
+                        if float(actual) != float(expected):
+                            return True
+                    except (TypeError, ValueError):
+                        return True
+                elif actual != expected:
+                    return True
+        return False
+
+    def qs_review_action(
+        self,
+        case_id: str,
+        actor_role: UserRole,
+        action: str,
+        *,
+        override_scope_label: ScopeLabel | str | None = None,
+        override_clause_ids: list[str] | None = None,
+        override_boq_ids: list[str] | None = None,
+        draft_markdown: str | None = None,
+        waive_evidence_ids: list[str] | None = None,
+        reason: str | None = None,
+        **forbidden_edits,
+    ) -> dict:
         state = self._states[case_id]
         case = state["case"]
         if actor_role is not UserRole.QS:
             self._blocked(case_id, actor_role, "qs_review_action", "Only QS may perform QS review")
             raise PermissionError("Only QS may perform QS review")
         if case.status is not CaseStatus.UNDER_REVIEW:
+            self._blocked(case_id, actor_role, action, "Case is not ready for QS review")
             raise ValueError("Case is not ready for QS review")
-        if action == "RETURN_TO_ENGINEER":
+
+        def reject(message: str):
+            self._blocked(case_id, actor_role, action, message)
+            raise ValueError(message)
+
+        if forbidden_edits:
+            self._blocked(case_id, actor_role, action, f"QS action cannot edit protected case data: {sorted(forbidden_edits)}")
+            raise PermissionError("QS actions cannot edit raw inputs, extracted fields, or audit/message history")
+
+        if action == "CONFIRM_WITHIN_SCOPE_CLOSE":
+            if state["scope"].scope_label is not ScopeLabel.WITHIN_SCOPE:
+                reject("Only within-scope cases can be confirmed and closed")
+            target = CaseStatus.CLOSED
+            updated_case = case.model_copy(update={"status": target, "closure_reason": ClosureReason.CONFIRMED_WITHIN_SCOPE, "updated_at": self._now()})
+            self._persist_state(updated_case, state["instruction"], state["scope"], state["evidence"], state.get("draft"))
+            self._save_audit(case_id, actor_role, action, from_status=case.status, to_status=target)
+            return self._detail(case_id)
+        elif action == "REJECT_CLOSE":
+            target = CaseStatus.CLOSED
+            updated_case = case.model_copy(update={"status": target, "closure_reason": ClosureReason.QS_REJECTED, "updated_at": self._now()})
+            self._persist_state(updated_case, state["instruction"], state["scope"], state["evidence"], state.get("draft"))
+            self._save_audit(case_id, actor_role, action, from_status=case.status, to_status=target, reason=reason)
+            return self._detail(case_id)
+        elif action == "RETURN_TO_ENGINEER":
+            if any(value is not None for value in (override_scope_label, override_clause_ids, override_boq_ids, draft_markdown)) or waive_evidence_ids:
+                reject("QS send-back cannot edit scope, draft, or evidence")
             self._qs_sendback_cases.add(case_id)
             target = CaseStatus.NEEDS_INFO
+        elif action == "OVERRIDE_AND_DRAFT":
+            if not reason or not reason.strip():
+                reject("A reason is required for QS overrides")
+            original_scope = state["scope"].model_dump(mode="json")
+            original_draft = state.get("draft").body_markdown if state.get("draft") else None
+            updates = {}
+            if override_scope_label is not None:
+                try:
+                    updates["scope_label"] = ScopeLabel(override_scope_label)
+                except ValueError:
+                    reject("Invalid scope label")
+            if override_clause_ids is not None:
+                updates["cited_clause_ids"] = list(override_clause_ids)
+            if override_boq_ids is not None:
+                updates["cited_boq_ids"] = list(override_boq_ids)
+            if updates:
+                if updates.get("scope_label") is ScopeLabel.POSSIBLY_ADDITIONAL and "cited_boq_ids" not in updates and state["scope"].zero_match:
+                    updates["cited_boq_ids"] = []
+                if updates.get("scope_label") is ScopeLabel.POSSIBLY_ADDITIONAL and not updates.get("cited_boq_ids", state["scope"].cited_boq_ids):
+                    updates["zero_match"] = True
+                resolved_scope = state["scope"].model_copy(update=updates)
+            else:
+                resolved_scope = state["scope"]
+            self._validate_citations(case.project_id, case_id, actor_role, resolved_scope)
+            generated = self.variation_agent.generate(case_id, state["instruction"], resolved_scope, state["evidence"])
+            if generated is None:
+                reject("QS override must resolve the scope to Possibly additional to draft a variation")
+            version = state["draft"].version if state.get("draft") else 1
+            generated = generated.model_copy(update={"draft_id": f"{case_id}-draft-{version}", "version": version, "created_by_role": UserRole.QS})
+            if draft_markdown is not None:
+                if self._draft_contradicts_instruction(draft_markdown, state["instruction"]):
+                    reject("Variation draft contradicts the recorded instruction")
+                generated = generated.model_copy(update={"body_markdown": draft_markdown})
+            self._persist_state(case, state["instruction"], resolved_scope, state["evidence"], generated)
+            self._save_audit(
+                case_id, actor_role, action, from_status=case.status, to_status=case.status,
+                reason=reason.strip(), original={"scope": original_scope, "draft_markdown": original_draft},
+                new={"scope": resolved_scope.model_dump(mode="json"), "draft_markdown": generated.body_markdown},
+            )
+            return self._detail(case_id)
         elif action == "APPROVE_TO_PM":
+            if draft_markdown is not None or override_scope_label is not None or override_clause_ids is not None or override_boq_ids is not None:
+                reject("Use OVERRIDE_AND_DRAFT to edit scope or draft")
+            evidence = list(state["evidence"])
+            requested_waivers = set(waive_evidence_ids or [])
+            missing_ids = {item.evidence_id for item in evidence if item.status is EvidenceStatus.MISSING}
+            if requested_waivers - missing_ids:
+                reject(f"Cannot waive non-missing evidence: {sorted(requested_waivers - missing_ids)}")
+            if requested_waivers:
+                if not case.max_rounds_reached:
+                    reject("Evidence may be waived only after maximum NEEDS_INFO rounds")
+                if not reason or not reason.strip():
+                    reject("A reason is required to waive evidence")
+                evidence = [
+                    item.model_copy(update={"status": EvidenceStatus.WAIVED, "waived_reason": reason.strip()})
+                    if item.evidence_id in requested_waivers else item
+                    for item in evidence
+                ]
+            still_missing = [
+                item.evidence_id for item in evidence
+                if item.status is EvidenceStatus.MISSING
+                and not (state["instruction"].form.value == "verbal" and item.evidence_id == "written_instruction")
+            ]
+            if still_missing:
+                reject(f"Unwaived evidence is missing: {still_missing}")
             if state["scope"].scope_label is not ScopeLabel.POSSIBLY_ADDITIONAL or state.get("draft") is None:
-                raise ValueError("Only drafted possibly-additional cases can go to PM")
+                reject("Only drafted possibly-additional cases can go to PM")
+            if self._draft_contradicts_instruction(state["draft"].body_markdown, state["instruction"]):
+                reject("Variation draft contradicts the recorded instruction")
             target = CaseStatus.PM_APPROVAL
         else:
-            raise ValueError(f"Unsupported QS action: {action}")
+            reject(f"Unsupported QS action: {action}")
         updated_case = case.model_copy(update={"status": target, "updated_at": self._now()})
-        self._persist_state(updated_case, state["instruction"], state["scope"], state["evidence"], state.get("draft"))
-        self._save_audit(case_id, actor_role, action, from_status=case.status, to_status=target)
+        evidence = evidence if action == "APPROVE_TO_PM" else state["evidence"]
+        self._persist_state(updated_case, state["instruction"], state["scope"], evidence, state.get("draft"))
+        self._save_audit(case_id, actor_role, action, from_status=case.status, to_status=target, reason=reason)
         return self._detail(case_id)
 
     def pm_review_action(self, case_id: str, actor_role: UserRole, action: str) -> dict:

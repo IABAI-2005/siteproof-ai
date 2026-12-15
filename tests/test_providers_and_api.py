@@ -94,6 +94,21 @@ def test_case_walkthrough_exports_sends_and_reopens_revised_draft():
     assert wrong_role.status_code == 403
     assert client.get(f"/api/cases/{case_id}").json()["case"]["status"] == "UNDER_REVIEW"
 
+    protected_edit = client.post(f"/api/cases/{case_id}/qs-action", json={
+        "actor_role": "QS", "action": "APPROVE_TO_PM", "raw_input_text": "tampered",
+    })
+    assert protected_edit.status_code == 403
+
+    override = client.post(f"/api/cases/{case_id}/qs-action", json={
+        "actor_role": "QS", "action": "OVERRIDE_AND_DRAFT",
+        "override_scope_label": "Possibly additional",
+        "override_clause_ids": ["Clause-1.1"], "override_boq_ids": ["BOQ-1"],
+        "reason": "QS confirms the quantity exceeds the baseline.",
+    })
+    assert override.status_code == 200, override.text
+    assert override.json()["draft"] is not None
+    assert override.json()["scope"]["scope_label"] == "Possibly additional"
+
     out_of_order = client.post(f"/api/cases/{case_id}/pm-action", json={
         "actor_role": "PM", "action": "APPROVE_AND_SUBMIT",
     })

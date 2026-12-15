@@ -246,3 +246,82 @@ def test_structured_needs_info_update_skips_instruction_extraction():
     assert updated["instruction"].installed_quantity == 20
     assert updated["case"].status is CaseStatus.UNDER_REVIEW
     assert instruction_agent.calls == 1
+
+
+def test_us3_qs_confirm_within_scope_and_reject_close():
+    within_scope = ScopeAssessment(
+        scope_label=ScopeLabel.WITHIN_SCOPE, confidence=0.95, rationale="Covered by the BOQ.",
+        cited_boq_ids=["BOQ-1"],
+    )
+    service, repository, _ = _coordinator_setup(scope=within_scope)
+    case_id = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")["case"].case_id
+    closed = service.qs_review_action(case_id, UserRole.QS, "CONFIRM_WITHIN_SCOPE_CLOSE")
+    assert closed["case"].status is CaseStatus.CLOSED
+    assert closed["case"].closure_reason.value == "CONFIRMED_WITHIN_SCOPE"
+
+    service, _, _ = _coordinator_setup()
+    case_id = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")["case"].case_id
+    closed = service.qs_review_action(case_id, UserRole.QS, "REJECT_CLOSE", reason="No variation warranted")
+    assert closed["case"].status is CaseStatus.CLOSED
+    assert closed["case"].closure_reason.value == "QS_REJECTED"
+
+
+def test_us3_qs_override_preserves_original_values_and_zero_boq_notice():
+    initial_scope = ScopeAssessment(
+        scope_label=ScopeLabel.WITHIN_SCOPE, confidence=0.9, rationale="Initial assessment: within scope.",
+        cited_clause_ids=["Clause-1.1"], cited_boq_ids=["BOQ-1"],
+    )
+    service, repository, _ = _coordinator_setup(scope=initial_scope)
+    case_id = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")["case"].case_id
+    result = service.qs_review_action(
+        case_id, UserRole.QS, "OVERRIDE_AND_DRAFT",
+        override_scope_label=ScopeLabel.POSSIBLY_ADDITIONAL,
+        override_clause_ids=["Clause-1.1"], override_boq_ids=[],
+        reason="QS review confirms additional work; no BOQ match exists.",
+    )
+    assert result["scope"].scope_label is ScopeLabel.POSSIBLY_ADDITIONAL
+    assert result["scope"].zero_match is True
+    assert result["draft"].zero_boq_match_notice is True
+    assert "No matching BOQ item was found" in result["draft"].body_markdown
+    audit = repository.connection.execute("SELECT payload FROM audit_events ORDER BY rowid DESC LIMIT 1").fetchone()
+    event = AuditEvent.model_validate_json(audit["payload"])
+    assert event.original_value_json["scope"]["scope_label"] == ScopeLabel.WITHIN_SCOPE.value
+    assert event.new_value_json["scope"]["scope_label"] == ScopeLabel.POSSIBLY_ADDITIONAL.value
+    assert event.reason == "QS review confirms additional work; no BOQ match exists."
+
+
+def test_us3_qs_blocks_contradictory_draft_and_protected_edits_with_audit():
+    service, repository, _ = _coordinator_setup()
+    case_id = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")["case"].case_id
+    bad_markdown = "# Variation\nWork: Install a different item"
+    with pytest.raises(ValueError, match="contradicts"):
+        service.qs_review_action(
+            case_id, UserRole.QS, "OVERRIDE_AND_DRAFT", draft_markdown=bad_markdown,
+            reason="Correcting the draft.",
+        )
+    with pytest.raises(PermissionError, match="cannot edit raw inputs"):
+        service.qs_review_action(case_id, UserRole.QS, "APPROVE_TO_PM", raw_input_text="tampered")
+    rows = repository.connection.execute("SELECT payload FROM audit_events ORDER BY rowid DESC LIMIT 2").fetchall()
+    assert all(AuditEvent.model_validate_json(row["payload"]).blocked for row in rows)
+
+
+def test_us3_qs_waives_missing_evidence_only_after_max_rounds_with_reason():
+    evidence = [EvidenceItem(
+        evidence_id=evidence_id, case_id="CASE-1", name=evidence_id, source="test",
+        status=EvidenceStatus.MISSING if evidence_id == "photo" else EvidenceStatus.PRESENT,
+    ) for evidence_id in ("requester_identity", "installed_quantity", "photo", "written_instruction")]
+    service, _, _ = _coordinator_setup(evidence=evidence)
+    result = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")
+    case_id = result["case"].case_id
+    for _ in range(3):
+        result = service.submit_needs_info(case_id, UserRole.SITE_ENGINEER, {})
+    assert result["case"].max_rounds_reached
+    with pytest.raises(ValueError, match="required to waive"):
+        service.qs_review_action(case_id, UserRole.QS, "APPROVE_TO_PM", waive_evidence_ids=["photo"])
+    approved = service.qs_review_action(
+        case_id, UserRole.QS, "APPROVE_TO_PM", waive_evidence_ids=["photo"], reason="Photo unavailable after three requests.",
+    )
+    assert approved["case"].status is CaseStatus.PM_APPROVAL
+    photo = next(item for item in approved["evidence"] if item.evidence_id == "photo")
+    assert photo.status is EvidenceStatus.WAIVED
+    assert photo.waived_reason == "Photo unavailable after three requests."
