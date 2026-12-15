@@ -1,0 +1,34 @@
+{
+  "case_id": "TEST_SET-020",
+  "project_id": "seed-project-01",
+  "language": "en",
+  "modality": "TEXT",
+  "initial_input": "Install 200 units of synthetic work item 20 at Main entrance, as listed; requester Eng. T; installed quantity 200.",
+  "simulated_engineer_responses": {
+    "round_1": {
+      "photo_attached": true
+    }
+  },
+  "ground_truth": {
+    "extracted_fields": {
+      "work": "Synthetic work item 20",
+      "requested_quantity": 200,
+      "location": "Main entrance",
+      "form": "written"
+    },
+    "expected_scope_label": "Within scope",
+    "expected_clause_ids": [
+      "Clause-20.1"
+    ],
+    "expected_boq_ids": [
+      "BOQ-20"
+    ],
+    "expected_missing_evidence_initial": [
+      "photo"
+    ],
+    "has_conflict": false,
+    "zero_match": false
+  },
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+}

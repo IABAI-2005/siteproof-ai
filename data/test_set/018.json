@@ -1,0 +1,34 @@
+{
+  "case_id": "TEST_SET-018",
+  "project_id": "seed-project-01",
+  "language": "en",
+  "modality": "TEXT",
+  "initial_input": "Complete the listed 180 units of synthetic work item 18 at Reception; requested by Eng. R and installed 180.",
+  "simulated_engineer_responses": {
+    "round_1": {
+      "photo_attached": true
+    }
+  },
+  "ground_truth": {
+    "extracted_fields": {
+      "work": "Synthetic work item 18",
+      "requested_quantity": 180,
+      "location": "Reception",
+      "form": "written"
+    },
+    "expected_scope_label": "Within scope",
+    "expected_clause_ids": [
+      "Clause-18.1"
+    ],
+    "expected_boq_ids": [
+      "BOQ-18"
+    ],
+    "expected_missing_evidence_initial": [
+      "photo"
+    ],
+    "has_conflict": false,
+    "zero_match": false
+  },
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+}

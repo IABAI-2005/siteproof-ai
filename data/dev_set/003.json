@@ -20,14 +20,15 @@
     },
     "expected_scope_label": "Insufficient information",
     "expected_clause_ids": [
-      "Clause-4.1"
+      "Clause-3.1"
     ],
     "expected_boq_ids": [
-      "BOQ-04"
+      "BOQ-03"
     ],
     "expected_missing_evidence_initial": [],
-    "has_conflict": false
+    "has_conflict": false,
+    "zero_match": false
   },
-  "label_status": "DRAFT",
-  "review_note": "Ground-truth labels require team review before evaluation reporting."
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "Manually authored synthetic labels; independent team verification is pending."
 }

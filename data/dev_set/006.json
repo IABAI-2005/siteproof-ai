@@ -20,14 +20,15 @@
     },
     "expected_scope_label": "Ambiguous",
     "expected_clause_ids": [
-      "Clause-7.1"
+      "Clause-6.1"
     ],
     "expected_boq_ids": [
-      "BOQ-07"
+      "BOQ-06"
     ],
     "expected_missing_evidence_initial": [],
-    "has_conflict": true
+    "has_conflict": true,
+    "zero_match": false
   },
-  "label_status": "DRAFT",
-  "review_note": "Ground-truth labels require team review before evaluation reporting."
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "Manually authored synthetic labels; independent team verification is pending."
 }

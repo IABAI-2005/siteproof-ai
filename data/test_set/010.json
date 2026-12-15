@@ -3,31 +3,34 @@
   "project_id": "seed-project-01",
   "language": "en",
   "modality": "TEXT",
-  "initial_input": "Please review synthetic work item 10 at Floor 10.",
+  "initial_input": "At the Loading bay, contract requirement for synthetic work item 10 is 90 units but the BOQ lists 100; the instruction requests 100.",
   "simulated_engineer_responses": {
     "round_1": {
-      "requester": "Eng. Test",
-      "installed_quantity": 0,
+      "requester": "Eng. J",
+      "installed_quantity": 100,
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
       "work": "Synthetic work item 10",
-      "requested_quantity": 10,
-      "location": "Floor 10",
+      "requested_quantity": 100,
+      "location": "Loading bay",
       "form": "written"
     },
     "expected_scope_label": "Ambiguous",
     "expected_clause_ids": [
-      "Clause-11.1"
+      "Clause-10.1"
     ],
     "expected_boq_ids": [
-      "BOQ-11"
+      "BOQ-10"
     ],
-    "expected_missing_evidence_initial": [],
-    "has_conflict": true
+    "expected_missing_evidence_initial": [
+      "photo"
+    ],
+    "has_conflict": true,
+    "zero_match": false
   },
-  "label_status": "DRAFT",
-  "review_note": "Ground-truth labels require team review before evaluation reporting."
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "Manually authored synthetic labels; independent team verification is pending."
 }

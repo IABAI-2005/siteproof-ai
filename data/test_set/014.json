@@ -1,0 +1,34 @@
+{
+  "case_id": "TEST_SET-014",
+  "project_id": "seed-project-01",
+  "language": "en",
+  "modality": "SITE_REPORT",
+  "initial_input": "Site report: synthetic work item 14, 140 units at Plant room. Requester Eng. N; installed quantity 140.",
+  "simulated_engineer_responses": {
+    "round_1": {
+      "photo_attached": true
+    }
+  },
+  "ground_truth": {
+    "extracted_fields": {
+      "work": "Synthetic work item 14",
+      "requested_quantity": 140,
+      "location": "Plant room",
+      "form": "written"
+    },
+    "expected_scope_label": "Within scope",
+    "expected_clause_ids": [
+      "Clause-14.1"
+    ],
+    "expected_boq_ids": [
+      "BOQ-14"
+    ],
+    "expected_missing_evidence_initial": [
+      "photo"
+    ],
+    "has_conflict": false,
+    "zero_match": false
+  },
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+}

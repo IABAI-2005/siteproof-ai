@@ -1,0 +1,36 @@
+{
+  "case_id": "TEST_SET-016",
+  "project_id": "seed-project-01",
+  "language": "en",
+  "modality": "TEXT",
+  "initial_input": "The contract says synthetic work item 16 is copper but site asks for aluminum at the Electrical riser; quantity 160.",
+  "simulated_engineer_responses": {
+    "round_1": {
+      "requester": "Eng. P",
+      "installed_quantity": 160,
+      "photo_attached": true
+    }
+  },
+  "ground_truth": {
+    "extracted_fields": {
+      "work": "Synthetic work item 16",
+      "requested_quantity": 160,
+      "location": "Electrical riser",
+      "form": "written"
+    },
+    "expected_scope_label": "Ambiguous",
+    "expected_clause_ids": [
+      "Clause-16.1"
+    ],
+    "expected_boq_ids": [
+      "BOQ-16"
+    ],
+    "expected_missing_evidence_initial": [
+      "photo"
+    ],
+    "has_conflict": true,
+    "zero_match": false
+  },
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+}

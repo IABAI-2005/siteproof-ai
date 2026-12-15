@@ -1,0 +1,35 @@
+{
+  "case_id": "TEST_SET-011",
+  "project_id": "seed-project-01",
+  "language": "ar",
+  "modality": "TEXT",
+  "initial_input": "???? ????? 165 ???? ?? synthetic work item 11 ?? Level 2 ???? ?? Eng. K.",
+  "simulated_engineer_responses": {
+    "round_1": {
+      "installed_quantity": 160,
+      "photo_attached": true
+    }
+  },
+  "ground_truth": {
+    "extracted_fields": {
+      "work": "Synthetic work item 11",
+      "requested_quantity": 165,
+      "location": "Level 2",
+      "form": "written"
+    },
+    "expected_scope_label": "Possibly additional",
+    "expected_clause_ids": [
+      "Clause-11.1"
+    ],
+    "expected_boq_ids": [
+      "BOQ-11"
+    ],
+    "expected_missing_evidence_initial": [
+      "photo"
+    ],
+    "has_conflict": false,
+    "zero_match": false
+  },
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+}

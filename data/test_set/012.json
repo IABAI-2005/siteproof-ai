@@ -1,0 +1,38 @@
+{
+  "case_id": "TEST_SET-012",
+  "project_id": "seed-project-01",
+  "language": "ar",
+  "modality": "TEXT",
+  "initial_input": "???????? ???????? ?? synthetic work item 12 ?? Service area ????? ?? ???????? ?????????.",
+  "simulated_engineer_responses": {
+    "round_1": {
+      "requester": "Eng. L",
+      "installed_quantity": 120
+    },
+    "round_2": {
+      "photo_attached": true
+    }
+  },
+  "ground_truth": {
+    "extracted_fields": {
+      "work": "Synthetic work item 12",
+      "requested_quantity": 120,
+      "location": "Service area",
+      "form": "written"
+    },
+    "expected_scope_label": "Ambiguous",
+    "expected_clause_ids": [
+      "Clause-12.1"
+    ],
+    "expected_boq_ids": [
+      "BOQ-12"
+    ],
+    "expected_missing_evidence_initial": [
+      "photo"
+    ],
+    "has_conflict": true,
+    "zero_match": false
+  },
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+}

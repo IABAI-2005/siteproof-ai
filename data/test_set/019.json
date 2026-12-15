@@ -1,0 +1,35 @@
+{
+  "case_id": "TEST_SET-019",
+  "project_id": "seed-project-01",
+  "language": "mixed_ar_en",
+  "modality": "TEXT",
+  "initial_input": "????? extra 285 units ?? synthetic work item 19 ?? Parking level? Eng. S.",
+  "simulated_engineer_responses": {
+    "round_1": {
+      "installed_quantity": 280,
+      "photo_attached": true
+    }
+  },
+  "ground_truth": {
+    "extracted_fields": {
+      "work": "Synthetic work item 19",
+      "requested_quantity": 285,
+      "location": "Parking level",
+      "form": "written"
+    },
+    "expected_scope_label": "Possibly additional",
+    "expected_clause_ids": [
+      "Clause-19.1"
+    ],
+    "expected_boq_ids": [
+      "BOQ-19"
+    ],
+    "expected_missing_evidence_initial": [
+      "photo"
+    ],
+    "has_conflict": false,
+    "zero_match": false
+  },
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+}

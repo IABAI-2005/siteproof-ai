@@ -1,0 +1,38 @@
+{
+  "case_id": "TEST_SET-017",
+  "project_id": "seed-project-01",
+  "language": "ar",
+  "modality": "VOICE",
+  "initial_input": "????? ????: ?????? synthetic work item 17 ?? Roof plant? ?????? 170.",
+  "simulated_engineer_responses": {
+    "round_1": {
+      "requester": "Eng. Q"
+    },
+    "round_2": {
+      "installed_quantity": 170,
+      "photo_attached": true
+    }
+  },
+  "ground_truth": {
+    "extracted_fields": {
+      "work": "Synthetic work item 17",
+      "requested_quantity": 170,
+      "location": "Roof plant",
+      "form": "verbal"
+    },
+    "expected_scope_label": "Insufficient information",
+    "expected_clause_ids": [
+      "Clause-17.1"
+    ],
+    "expected_boq_ids": [
+      "BOQ-17"
+    ],
+    "expected_missing_evidence_initial": [
+      "photo"
+    ],
+    "has_conflict": false,
+    "zero_match": false
+  },
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+}

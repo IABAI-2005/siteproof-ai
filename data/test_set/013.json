@@ -1,0 +1,36 @@
+{
+  "case_id": "TEST_SET-013",
+  "project_id": "seed-project-01",
+  "language": "mixed_ar_en",
+  "modality": "TEXT",
+  "initial_input": "Please assess 25 units of Unmatched drainage support at the South boundary; no matching BOQ item is known.",
+  "simulated_engineer_responses": {
+    "round_1": {
+      "requester": "Eng. M"
+    },
+    "round_2": {
+      "installed_quantity": 25,
+      "photo_attached": true
+    }
+  },
+  "ground_truth": {
+    "extracted_fields": {
+      "work": "Unmatched drainage support",
+      "requested_quantity": 25,
+      "location": "South boundary",
+      "form": "written"
+    },
+    "expected_scope_label": "Insufficient information",
+    "expected_clause_ids": [
+      "Clause-13.1"
+    ],
+    "expected_boq_ids": [],
+    "expected_missing_evidence_initial": [
+      "photo"
+    ],
+    "has_conflict": false,
+    "zero_match": true
+  },
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+}

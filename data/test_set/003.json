@@ -3,31 +3,36 @@
   "project_id": "seed-project-01",
   "language": "mixed_ar_en",
   "modality": "TEXT",
-  "initial_input": "Please review synthetic work item 3 at Floor 3.",
+  "initial_input": "??????? ????? synthetic work item 3 ?? Floor 3? ?????? ???????? 30 ????.",
   "simulated_engineer_responses": {
     "round_1": {
-      "requester": "Eng. Test",
-      "installed_quantity": 0,
+      "requester": "Eng. C"
+    },
+    "round_2": {
+      "installed_quantity": 30,
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
       "work": "Synthetic work item 3",
-      "requested_quantity": 3,
+      "requested_quantity": 30,
       "location": "Floor 3",
       "form": "written"
     },
     "expected_scope_label": "Insufficient information",
     "expected_clause_ids": [
-      "Clause-4.1"
+      "Clause-3.1"
     ],
     "expected_boq_ids": [
-      "BOQ-04"
+      "BOQ-03"
     ],
-    "expected_missing_evidence_initial": [],
-    "has_conflict": false
+    "expected_missing_evidence_initial": [
+      "photo"
+    ],
+    "has_conflict": false,
+    "zero_match": false
   },
-  "label_status": "DRAFT",
-  "review_note": "Ground-truth labels require team review before evaluation reporting."
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "Manually authored synthetic labels; independent team verification is pending."
 }

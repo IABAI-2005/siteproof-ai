@@ -2,32 +2,33 @@
   "case_id": "TEST_SET-008",
   "project_id": "seed-project-01",
   "language": "en",
-  "modality": "TEXT",
-  "initial_input": "Please review synthetic work item 8 at Floor 8.",
+  "modality": "PHOTO_CAPTION",
+  "initial_input": "Caption: Synthetic work item 8, 80 units, Lobby. Requested by Eng. H; installed quantity 80.",
   "simulated_engineer_responses": {
     "round_1": {
-      "requester": "Eng. Test",
-      "installed_quantity": 0,
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
       "work": "Synthetic work item 8",
-      "requested_quantity": 8,
-      "location": "Floor 8",
+      "requested_quantity": 80,
+      "location": "Lobby",
       "form": "written"
     },
     "expected_scope_label": "Within scope",
     "expected_clause_ids": [
-      "Clause-9.1"
+      "Clause-8.1"
     ],
     "expected_boq_ids": [
-      "BOQ-09"
+      "BOQ-08"
     ],
-    "expected_missing_evidence_initial": [],
-    "has_conflict": false
+    "expected_missing_evidence_initial": [
+      "photo"
+    ],
+    "has_conflict": false,
+    "zero_match": false
   },
-  "label_status": "DRAFT",
-  "review_note": "Ground-truth labels require team review before evaluation reporting."
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "Manually authored synthetic labels; independent team verification is pending."
 }
