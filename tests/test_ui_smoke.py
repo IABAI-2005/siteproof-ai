@@ -210,3 +210,62 @@ def test_streamlit_shell_helpers_and_api_client_adapter(tmp_path):
             assert api.list_reminders("seed-project-01") == []
     finally:
         repository.connection.close()
+
+
+def _run_app_for_test():
+    from fastapi.testclient import TestClient
+    from app.api.main import create_app, ensure_seed_project
+    from app.coordinator.coordinator import CoordinatorService
+    from app.db.database import connect
+    from app.db.repository import Repository
+    from app.domain.enums import EvidenceStatus, InstructionForm, ScopeLabel
+    from app.domain.models import EvidenceItem, InstructionRecord, ScopeAssessment
+    from ui.streamlit_app import SiteProofAPIClient, render_app
+
+    repository = Repository(connect(":memory:"))
+    ensure_seed_project(repository)
+
+    class StubInstruction:
+        def extract(self, text, modality):
+            return InstructionRecord(
+                work="Synthetic work item 1", requested_quantity=15, installed_quantity=15,
+                boq_quantity=10, location="Floor 1", requester="Eng. A", form=InstructionForm.WRITTEN,
+                field_confidences={f: 0.95 for f in ("work", "requested_quantity", "installed_quantity", "boq_quantity", "location", "requester", "form")},
+            )
+
+    class StubScope:
+        def assess(self, project_id, case_id, instruction):
+            return ScopeAssessment(
+                scope_label=ScopeLabel.POSSIBLY_ADDITIONAL, confidence=0.9, rationale="Exceeds BOQ.",
+                cited_clause_ids=["Clause-1.1"], cited_boq_ids=["BOQ-01"],
+            ), [
+                EvidenceItem(evidence_id=eid, case_id=case_id, name=eid, source="test", status=EvidenceStatus.PRESENT)
+                for eid in ("requester_identity", "installed_quantity", "photo", "written_instruction")
+            ]
+
+    service = CoordinatorService(repository, StubInstruction(), StubScope())
+    app = create_app(service, repository=repository)
+    http_client = TestClient(app)
+    render_app(SiteProofAPIClient(http_client=http_client))
+
+
+def test_streamlit_apptest_renders_all_three_roles_and_reminder_trigger():
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_function(_run_app_for_test)
+    at.run()
+    assert not at.exception
+    assert any("Site Engineer Workspace" in header.value for header in at.header)
+
+    # Switch to QS role
+    at.sidebar.radio(key="active_role_switcher").set_value("Quantity Surveyor (QS)").run()
+    assert not at.exception
+    assert any("Quantity Surveyor (QS)" in header.value for header in at.header)
+
+    # Switch to PM role and click Simulate +N days / Check Reminders
+    at.sidebar.radio(key="active_role_switcher").set_value("Project Manager (PM)").run()
+    assert not at.exception
+    assert any("Project Manager (PM)" in header.value for header in at.header)
+
+    at.sidebar.button(key="check_reminders_btn").click().run()
+    assert not at.exception
