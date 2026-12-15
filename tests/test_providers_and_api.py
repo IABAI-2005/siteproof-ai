@@ -769,6 +769,19 @@ def test_case_walkthrough_exports_sends_and_reopens_revised_draft():
     service = CoordinatorService(repository, InstructionStub(), ScopeStub())
     client = TestClient(create_app(service))
 
+    # Transient provider 503/429 errors map to HTTP 503 with clear detail instead of raw 500
+    class BusyInstruction:
+        def extract(self, text, modality):
+            raise RuntimeError("503 UNAVAILABLE: high demand")
+
+    busy_service = CoordinatorService(repository, BusyInstruction(), ScopeStub())
+    busy_client = TestClient(create_app(busy_service))
+    busy_resp = busy_client.post("/api/cases", json={
+        "project_id": "P-1", "actor_role": "SITE_ENGINEER", "modality": "TEXT", "raw_text": "kerb work",
+    })
+    assert busy_resp.status_code == 503
+    assert "temporarily busy" in busy_resp.json()["detail"].lower()
+
     intake = client.post("/api/cases", json={
         "project_id": "P-1", "actor_role": "SITE_ENGINEER", "modality": "TEXT", "raw_text": "kerb work",
     })

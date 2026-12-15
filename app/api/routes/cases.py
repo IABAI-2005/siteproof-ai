@@ -3,10 +3,12 @@
 import json
 
 from fastapi import APIRouter, File, HTTPException, Request, Response, UploadFile
-from pydantic import BaseModel, ConfigDict, ValidationError
 from fastapi.encoders import jsonable_encoder
+from pydantic import BaseModel, ConfigDict, ValidationError
+from starlette.concurrency import run_in_threadpool
 
 from app.domain.enums import ClientOutcome, InputModality, UserRole
+from app.providers.llm_base import is_rate_limit_error
 
 router = APIRouter()
 
@@ -66,6 +68,13 @@ def _call(callable_, *args, **kwargs):
         raise HTTPException(status_code=403, detail=str(error)) from error
     except (ValueError, KeyError) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    except Exception as error:
+        if is_rate_limit_error(error):
+            raise HTTPException(
+                status_code=503,
+                detail=f"AI provider is temporarily busy or rate-limited. Please retry in a moment. ({error})",
+            ) from error
+        raise
 
 
 async def _read_optional_upload(upload) -> tuple[bytes | None, str | None]:
@@ -147,15 +156,21 @@ async def _parse_needs_info_submission(request: Request) -> tuple[NeedsInfoSubmi
 @router.post("/cases/transcribe")
 async def transcribe_case_voice(request: Request, audio: UploadFile = File(...)):
     audio_bytes = await audio.read()
-    return _call(_service(request).transcribe_voice, audio_bytes, audio.filename or "audio.wav")
+    return await run_in_threadpool(_call, _service(request).transcribe_voice, audio_bytes, audio.filename or "audio.wav")
 
 
 @router.post("/cases")
 async def submit_case(request: Request):
     body, attachments = await _parse_case_submission(request)
-    return _call(
-        _service(request).submit_instruction, body.project_id, body.actor_role, body.modality,
-        raw_text=body.raw_text, transcript_text=body.transcript_text, **attachments,
+    return await run_in_threadpool(
+        _call,
+        _service(request).submit_instruction,
+        body.project_id,
+        body.actor_role,
+        body.modality,
+        raw_text=body.raw_text,
+        transcript_text=body.transcript_text,
+        **attachments,
     )
 
 
@@ -172,8 +187,12 @@ def get_case(case_id: str, request: Request):
 @router.post("/cases/{case_id}/needs-info")
 async def submit_needs_info(case_id: str, request: Request):
     body, attachments = await _parse_needs_info_submission(request)
-    return _call(
-        _service(request).submit_needs_info, case_id, body.actor_role, body.structured_updates,
+    return await run_in_threadpool(
+        _call,
+        _service(request).submit_needs_info,
+        case_id,
+        body.actor_role,
+        body.structured_updates,
         additional_text=body.additional_text,
         evidence_confirmations=body.evidence_confirmations,
         **attachments,
