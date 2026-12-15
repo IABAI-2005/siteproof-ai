@@ -129,16 +129,18 @@ def _handle_intake_success(res: dict[str, Any], lang: str) -> None:
     if status == "UNDER_REVIEW":
         set_feedback(
             "success",
-            t("eng_submitted_title", lang, case_id=case_id),
-            t("eng_submitted_under_review", lang),
+            title_key="eng_submitted_title",
+            body_key="eng_submitted_under_review",
+            params={"case_id": case_id},
             next_role="QS",
             case_id=case_id,
         )
     else:
         set_feedback(
             "info",
-            t("eng_submitted_title", lang, case_id=case_id),
-            t("eng_submitted_needs_info", lang),
+            title_key="eng_submitted_title",
+            body_key="eng_submitted_needs_info",
+            params={"case_id": case_id},
             case_id=case_id,
         )
     st.rerun()
@@ -434,20 +436,18 @@ def _render_needs_info_form(api_client, case_detail: dict[str, Any], lang: str) 
                 if updated_case["status"] == "UNDER_REVIEW":
                     set_feedback(
                         "success",
-                        t("eng_ni_response_title", lang, case_id=case_id),
-                        t("eng_ni_response_under_review", lang),
+                        title_key="eng_ni_response_title",
+                        body_key="eng_ni_response_under_review",
+                        params={"case_id": case_id},
                         next_role="QS",
                         case_id=case_id,
                     )
                 else:
                     set_feedback(
                         "info",
-                        t("eng_ni_response_title", lang, case_id=case_id),
-                        t(
-                            "eng_ni_response_still_needs",
-                            lang,
-                            round=updated_case.get("auto_round_count", 0),
-                        ),
+                        title_key="eng_ni_response_title",
+                        body_key="eng_ni_response_still_needs",
+                        params={"case_id": case_id, "round": updated_case.get("auto_round_count", 0)},
                         case_id=case_id,
                     )
                 st.rerun()

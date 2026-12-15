@@ -100,7 +100,7 @@ def _render_exports_and_client_controls(
             try:
                 with st.spinner(t("spinner_processing", lang)):
                     api_client.mark_sent_to_client(case_id, {"actor_role": "PM"})
-                set_feedback("success", case_id, t("pm_feedback_marked_sent", lang, case_id=case_id), case_id=case_id)
+                set_feedback("success", title=case_id, body_key="pm_feedback_marked_sent", params={"case_id": case_id}, case_id=case_id)
                 st.rerun()
             except Exception as exc:
                 st.error(str(exc))
@@ -126,7 +126,7 @@ def _render_exports_and_client_controls(
                         case_id,
                         build_client_response_payload(outcome, reopen_for_revision=reopen, notes=notes),
                     )
-                set_feedback("success", case_id, t("pm_feedback_client_resp", lang, case_id=case_id), case_id=case_id)
+                set_feedback("success", title=case_id, body_key="pm_feedback_client_resp", params={"case_id": case_id}, case_id=case_id)
                 st.rerun()
             except Exception as exc:
                 st.error(str(exc))
@@ -179,8 +179,9 @@ def render_pm_view(
                             api_client.pm_action(case_id, build_pm_action_payload("RETURN_TO_QS", return_reason))
                         set_feedback(
                             "info",
-                            case_id,
-                            t("pm_feedback_returned", lang, case_id=case_id),
+                            title=case_id,
+                            body_key="pm_feedback_returned",
+                            params={"case_id": case_id},
                             next_role="QS",
                             case_id=case_id,
                         )
@@ -194,8 +195,9 @@ def render_pm_view(
                             api_client.pm_action(case_id, build_pm_action_payload("APPROVE_AND_SUBMIT"))
                         set_feedback(
                             "success",
-                            case_id,
-                            t("pm_feedback_submitted", lang, case_id=case_id),
+                            title=case_id,
+                            body_key="pm_feedback_submitted",
+                            params={"case_id": case_id},
                             case_id=case_id,
                         )
                         st.rerun()

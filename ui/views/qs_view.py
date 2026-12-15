@@ -154,8 +154,9 @@ def _render_under_review_controls(
                     )
                 set_feedback(
                     "success",
-                    case_id,
-                    t("qs_feedback_approved", lang, case_id=case_id),
+                    title=case_id,
+                    body_key="qs_feedback_approved",
+                    params={"case_id": case_id},
                     next_role="PM",
                     case_id=case_id,
                 )
@@ -170,7 +171,7 @@ def _render_under_review_controls(
                 try:
                     with st.spinner(t("spinner_processing", lang)):
                         api_client.qs_action(case_id, {"actor_role": "QS", "action": "CONFIRM_WITHIN_SCOPE_CLOSE"})
-                    set_feedback("success", case_id, t("qs_feedback_closed_within", lang, case_id=case_id), case_id=case_id)
+                    set_feedback("success", title=case_id, body_key="qs_feedback_closed_within", params={"case_id": case_id}, case_id=case_id)
                     st.rerun()
                 except Exception as exc:
                     st.error(str(exc))
@@ -182,7 +183,7 @@ def _render_under_review_controls(
                 try:
                     with st.spinner(t("spinner_processing", lang)):
                         api_client.qs_action(case_id, {"actor_role": "QS", "action": "REJECT_CLOSE", "reason": reject_reason})
-                    set_feedback("warning", case_id, t("qs_feedback_rejected", lang, case_id=case_id), case_id=case_id)
+                    set_feedback("warning", title=case_id, body_key="qs_feedback_rejected", params={"case_id": case_id}, case_id=case_id)
                     st.rerun()
                 except Exception as exc:
                     st.error(str(exc))
@@ -195,8 +196,9 @@ def _render_under_review_controls(
                         api_client.qs_action(case_id, {"actor_role": "QS", "action": "RETURN_TO_ENGINEER", "reason": return_reason})
                     set_feedback(
                         "info",
-                        case_id,
-                        t("qs_feedback_returned", lang, case_id=case_id),
+                        title=case_id,
+                        body_key="qs_feedback_returned",
+                        params={"case_id": case_id},
                         next_role="SITE_ENGINEER",
                         case_id=case_id,
                     )
@@ -248,7 +250,7 @@ def _render_under_review_controls(
                             reason=override_reason,
                         ),
                     )
-                set_feedback("success", case_id, t("qs_feedback_overridden", lang, case_id=case_id), case_id=case_id)
+                set_feedback("success", title=case_id, body_key="qs_feedback_overridden", params={"case_id": case_id}, case_id=case_id)
                 st.rerun()
             except Exception as exc:
                 st.error(str(exc))
@@ -277,7 +279,7 @@ def _render_client_tracking_controls(
             try:
                 with st.spinner(t("spinner_processing", lang)):
                     api_client.mark_sent_to_client(case_id, {"actor_role": actor_role})
-                set_feedback("success", case_id, t("pm_feedback_marked_sent", lang, case_id=case_id), case_id=case_id)
+                set_feedback("success", title=case_id, body_key="pm_feedback_marked_sent", params={"case_id": case_id}, case_id=case_id)
                 st.rerun()
             except Exception as exc:
                 st.error(str(exc))
@@ -303,7 +305,7 @@ def _render_client_tracking_controls(
                         case_id,
                         {"actor_role": actor_role, "outcome": outcome, "reopen_for_revision": reopen, "notes": notes},
                     )
-                set_feedback("success", case_id, t("pm_feedback_client_resp", lang, case_id=case_id), case_id=case_id)
+                set_feedback("success", title=case_id, body_key="pm_feedback_client_resp", params={"case_id": case_id}, case_id=case_id)
                 st.rerun()
             except Exception as exc:
                 st.error(str(exc))

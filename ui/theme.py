@@ -191,11 +191,14 @@ def track_status_change(case_id: str, current_status: str) -> bool:
 
 def set_feedback(
     kind: str,
-    title: str,
-    body: str,
+    title: str = "",
+    body: str = "",
     *,
     next_role: str | None = None,
     case_id: str | None = None,
+    title_key: str | None = None,
+    body_key: str | None = None,
+    params: dict[str, Any] | None = None,
 ) -> None:
     import streamlit as st
 
@@ -203,6 +206,9 @@ def set_feedback(
         "kind": kind,
         "title": title,
         "body": body,
+        "title_key": title_key,
+        "body_key": body_key,
+        "params": params or {},
         "next_role": next_role,
         "case_id": case_id,
     }
@@ -223,8 +229,11 @@ def render_feedback_banner(lang: str) -> None:
         return
 
     kind = str(feedback.get("kind", "info"))
-    title = html.escape(str(feedback.get("title", "")))
-    body = html.escape(str(feedback.get("body", "")))
+    params = feedback.get("params") or {}
+    raw_title = t(feedback["title_key"], lang, **params) if feedback.get("title_key") else str(feedback.get("title", ""))
+    raw_body = t(feedback["body_key"], lang, **params) if feedback.get("body_key") else str(feedback.get("body", ""))
+    title = html.escape(raw_title)
+    body = html.escape(raw_body)
     next_role = feedback.get("next_role")
 
     st.markdown(
@@ -295,7 +304,13 @@ def build_stylesheet(lang: str = "en") -> str:
             justify-content: flex-start;
             width: 100%;
         }
+        [data-testid="stSidebar"] [data-baseweb="select"] {
+            direction: ltr;
+            text-align: left;
+        }
         [data-testid="stSidebar"] [data-baseweb="select"] div {
+            direction: ltr;
+            text-align: left;
             unicode-bidi: plaintext;
         }
         [data-testid="stSidebar"] .stRadio label,
@@ -358,9 +373,10 @@ html, body, .stApp {{
     background-color: var(--sp-bg);
 }}
 
-[data-testid="stMainBlockContainer"] {{
+[data-testid="stMainBlockContainer"],
+.stMainBlockContainer {{
     max-width: 1180px;
-    padding-top: 4.25rem !important;
+    padding-top: 4.5rem !important;
     padding-bottom: 3rem;
 }}
 
