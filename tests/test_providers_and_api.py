@@ -123,6 +123,61 @@ def test_llm_clients_gemini_and_openai_with_mocked_sdks(monkeypatch):
     assert openai_client.generate_structured("structured", ScopeAssessment) == expected
 
 
+def test_local_adapters_whisper_and_embedder(monkeypatch):
+    import sys
+    import types
+    from pathlib import Path
+    import pytest
+    from app.providers.embeddings import LocalEmbedder
+    from app.providers.stt_whisper import WhisperTranscriber
+
+    seen_paths = []
+
+    class FakeWhisperModel:
+        def __init__(self, model_size, device="auto"):
+            self.model_size = model_size
+            self.device = device
+
+        def transcribe(self, path):
+            seen_paths.append(Path(path))
+            assert Path(path).read_bytes() == b"RIFF-audio"
+            segments = [types.SimpleNamespace(text="  Install 15 sockets "), types.SimpleNamespace(text="on Floor 3 ")]
+            info = types.SimpleNamespace(language="ar")
+            return segments, info
+
+    fake_fw = types.ModuleType("faster_whisper")
+    fake_fw.WhisperModel = FakeWhisperModel
+    monkeypatch.setitem(sys.modules, "faster_whisper", fake_fw)
+
+    transcriber = WhisperTranscriber(model_size="small")
+    assert transcriber.transcribe(b"RIFF-audio", "note.wav") == "Install 15 sockets on Floor 3"
+    assert not seen_paths[0].exists()
+    with pytest.raises(ValueError, match="Audio"):
+        transcriber.transcribe(b"", "empty.wav")
+
+    class FakeArray:
+        def __init__(self, rows):
+            self._rows = rows
+
+        def tolist(self):
+            return self._rows
+
+    class FakeSentenceTransformer:
+        def __init__(self, model_name):
+            self.model_name = model_name
+
+        def encode(self, texts, normalize_embeddings=True):
+            assert normalize_embeddings is True
+            return FakeArray([[float(len(text)), 1.0] for text in texts])
+
+    fake_st = types.ModuleType("sentence_transformers")
+    fake_st.SentenceTransformer = FakeSentenceTransformer
+    monkeypatch.setitem(sys.modules, "sentence_transformers", fake_st)
+
+    embedder = LocalEmbedder("configured-embedder")
+    assert embedder.embed(["clause 1", "boq"]) == [[8.0, 1.0], [3.0, 1.0]]
+
+
 def test_case_walkthrough_exports_sends_and_reopens_revised_draft():
     repository = Repository(connect(":memory:"))
     repository.save_project(Project(project_id="P-1", name="Test"))
