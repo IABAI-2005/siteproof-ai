@@ -2,11 +2,15 @@
 
 import json
 from pathlib import Path
+import re
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
 from app.domain.enums import InputModality, ScopeLabel
+
+ARABIC_CHAR_RE = re.compile(r"[\u0600-\u06FF]")
+NUMBER_TOKEN_RE = re.compile(r"(?<![\w.])\d+(?:,\d{3})*(?:\.\d+)?(?![\w.])")
 
 
 class EvaluationGroundTruth(BaseModel):
@@ -63,3 +67,37 @@ def load_cases(split: str, data_root: str | Path = "data") -> list[EvaluationCas
             invalid = sorted(invalid_clauses | invalid_boq)
             raise ValueError(f"Case {case.case_id} cites IDs missing from the seed project: {invalid}")
     return cases
+
+
+def _numbers_in_text(text: str) -> set[float]:
+    return {float(token.replace(",", "")) for token in NUMBER_TOKEN_RE.findall(text)}
+
+
+def validate_eval_datasets(data_root: str | Path = "data") -> tuple[list[EvaluationCase], list[EvaluationCase]]:
+    """Validate dev and test splits for seed citations, Arabic text, quantities, and zero overlap."""
+    dev_cases = load_cases("dev", data_root=data_root)
+    test_cases = load_cases("test", data_root=data_root)
+
+    overlap_ids = {case.case_id for case in dev_cases} & {case.case_id for case in test_cases}
+    if overlap_ids:
+        raise ValueError(f"Dev/test case_id overlap detected: {sorted(overlap_ids)}")
+
+    dev_inputs = {case.initial_input.strip().casefold() for case in dev_cases}
+    test_inputs = {case.initial_input.strip().casefold() for case in test_cases}
+    overlap_inputs = dev_inputs & test_inputs
+    if overlap_inputs:
+        raise ValueError("Dev/test initial_input overlap detected")
+
+    for case in (*dev_cases, *test_cases):
+        if case.language in {"ar", "mixed_ar_en"} and not ARABIC_CHAR_RE.search(case.initial_input):
+            raise ValueError(
+                f"Case {case.case_id} is labelled '{case.language}' but contains no Arabic characters"
+            )
+        req_qty = case.ground_truth.extracted_fields.get("requested_quantity")
+        if req_qty is not None:
+            if float(req_qty) not in _numbers_in_text(case.initial_input):
+                raise ValueError(
+                    f"Case {case.case_id} ground-truth requested_quantity={req_qty} is missing from initial_input"
+                )
+
+    return dev_cases, test_cases
