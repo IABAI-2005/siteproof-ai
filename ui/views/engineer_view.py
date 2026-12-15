@@ -149,12 +149,16 @@ def _render_intake_panel(api_client, project_id: str, lang: str, existing_case_i
 
     with st.container(border=True):
         st.subheader(t("eng_intake_heading", lang))
+        current_modality = st.session_state.get("sp_eng_modality", "TEXT")
+        mod_index = MODALITIES.index(current_modality) if current_modality in MODALITIES else 0
         modality = st.selectbox(
             t("eng_modality_label", lang),
             MODALITIES,
+            index=mod_index,
             format_func=lambda m: modality_label(m, lang),
-            key="eng_modality",
+            key=f"eng_modality_{lang}",
         )
+        st.session_state["sp_eng_modality"] = modality
         render_field_helper(t("eng_modality_help", lang))
 
         if modality == "TEXT":
@@ -514,13 +518,16 @@ def render_engineer_view(
     case_map = {item["case"]["case_id"]: item for item in ordered_cases}
     if st.session_state.get("eng_selected_case_id") not in case_ids:
         st.session_state["eng_selected_case_id"] = case_ids[0]
+    selected_index = case_ids.index(st.session_state["eng_selected_case_id"])
 
     selected_id = st.selectbox(
         t("eng_select_case_label", lang),
         case_ids,
+        index=selected_index,
         format_func=lambda cid: f"{cid} — {status_label(case_map[cid]['case']['status'], lang)}",
-        key="eng_selected_case_id",
+        key=f"eng_selected_case_id_{lang}",
     )
+    st.session_state["eng_selected_case_id"] = selected_id
     render_field_helper(t("eng_select_case_help", lang))
 
     case_detail = case_map[selected_id]

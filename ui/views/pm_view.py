@@ -110,7 +110,7 @@ def _render_exports_and_client_controls(
             t("pm_outcome_label", lang),
             CLIENT_OUTCOMES,
             format_func=lambda o: outcome_label(o, lang),
-            key=f"pm_outcome_{case_id}",
+            key=f"pm_outcome_{case_id}_{lang}",
         )
         render_field_helper(t("pm_outcome_help", lang))
         reopen = False

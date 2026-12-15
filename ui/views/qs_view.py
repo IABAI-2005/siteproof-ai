@@ -130,7 +130,7 @@ def _render_under_review_controls(
                 t("qs_waive_label", lang),
                 waivables,
                 format_func=lambda eid: evidence_item_label(eid, lang),
-                key=f"qs_waive_{case_id}",
+                key=f"qs_waive_{case_id}_{lang}",
             )
             if waivables
             else []
@@ -212,7 +212,7 @@ def _render_under_review_controls(
             SCOPE_OPTIONS,
             index=default_index,
             format_func=lambda s: scope_label_text(s, lang),
-            key=f"qs_scope_{case_id}",
+            key=f"qs_scope_{case_id}_{lang}",
         )
         render_field_helper(t("qs_scope_help", lang))
         clauses_csv = st.text_input(
@@ -287,7 +287,7 @@ def _render_client_tracking_controls(
             t("pm_outcome_label", lang),
             CLIENT_OUTCOMES,
             format_func=lambda o: outcome_label(o, lang),
-            key=f"{actor_role}_outcome_{case_id}",
+            key=f"{actor_role}_outcome_{case_id}_{lang}",
         )
         render_field_helper(t("pm_outcome_help", lang))
         reopen = False

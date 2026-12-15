@@ -276,6 +276,9 @@ def build_stylesheet(lang: str = "en") -> str:
         [data-testid="stAppViewContainer"],
         [data-testid="stSidebar"],
         [data-testid="stMainBlockContainer"],
+        [data-testid="stHeading"],
+        [data-testid="stHeadingWithActionElements"],
+        [data-testid="stAlert"],
         .stMarkdown,
         .stTextInput,
         .stTextArea,
@@ -283,9 +286,17 @@ def build_stylesheet(lang: str = "en") -> str:
         .stMultiSelect,
         .stNumberInput,
         .stFileUploader,
-        .stExpander {
+        .stExpander,
+        h1, h2, h3, h4 {
             direction: rtl;
             text-align: right;
+        }
+        [data-testid="stHeadingWithActionElements"] {
+            justify-content: flex-start;
+            width: 100%;
+        }
+        [data-testid="stSidebar"] [data-baseweb="select"] div {
+            unicode-bidi: plaintext;
         }
         [data-testid="stSidebar"] .stRadio label,
         [data-testid="stSidebar"] .stSelectbox label,
@@ -349,7 +360,7 @@ html, body, .stApp {{
 
 [data-testid="stMainBlockContainer"] {{
     max-width: 1180px;
-    padding-top: 1.5rem;
+    padding-top: 4.25rem !important;
     padding-bottom: 3rem;
 }}
 
