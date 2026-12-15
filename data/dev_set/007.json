@@ -1,0 +1,38 @@
+{
+  "case_id": "DEV_SET-007",
+  "project_id": "seed-project-01",
+  "language": "en",
+  "modality": "TEXT",
+  "initial_input": "Verbal phone call from the owner office asking to modify corridor finishes on Floor 4; no scope specification or quantities were given.",
+  "simulated_engineer_responses": {
+    "round_1": {
+      "requester": "Owner Office Representative"
+    },
+    "round_2": {
+      "installed_quantity": 0
+    },
+    "round_3": {
+      "photo_attached": true
+    }
+  },
+  "ground_truth": {
+    "extracted_fields": {
+      "work": "Modify corridor finishes",
+      "location": "Floor 4",
+      "form": "verbal"
+    },
+    "expected_scope_label": "Insufficient information",
+    "expected_clause_ids": [],
+    "expected_boq_ids": [],
+    "expected_missing_evidence_initial": [
+      "requester_identity",
+      "installed_quantity",
+      "photo",
+      "written_instruction"
+    ],
+    "has_conflict": false,
+    "zero_match": true
+  },
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "author-labelled (single author, not independently verified)"
+}

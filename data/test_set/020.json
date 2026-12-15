@@ -2,8 +2,8 @@
   "case_id": "TEST_SET-020",
   "project_id": "seed-project-01",
   "language": "en",
-  "modality": "TEXT",
-  "initial_input": "Install 200 units of synthetic work item 20 at Main entrance, as listed; requester Eng. T; installed quantity 200.",
+  "modality": "VOICE",
+  "initial_input": "Consultant Eng. Nabil verbally instructed us on site without written confirmation to add extra split AC copper refrigerant pre-piping points for reception rooms, bringing total units to 28 instead of 20 in BOQ-24. Installed quantity is 24 on Floors 1 to 4.",
   "simulated_engineer_responses": {
     "round_1": {
       "photo_attached": true
@@ -11,24 +11,28 @@
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 20",
-      "requested_quantity": 200,
-      "location": "Main entrance",
-      "form": "written"
+      "work": "Insulated copper refrigerant pre-piping for split AC units",
+      "requested_quantity": 28,
+      "installed_quantity": 24,
+      "location": "Floors 1 to 4 reception rooms",
+      "requester": "Eng. Nabil",
+      "form": "verbal"
     },
-    "expected_scope_label": "Within scope",
+    "expected_scope_label": "Possibly additional",
     "expected_clause_ids": [
+      "Clause-12.1",
       "Clause-20.1"
     ],
     "expected_boq_ids": [
-      "BOQ-20"
+      "BOQ-24"
     ],
     "expected_missing_evidence_initial": [
-      "photo"
+      "photo",
+      "written_instruction"
     ],
     "has_conflict": false,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

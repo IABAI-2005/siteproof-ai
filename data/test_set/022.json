@@ -1,0 +1,34 @@
+{
+  "case_id": "TEST_SET-022",
+  "project_id": "seed-project-01",
+  "language": "mixed_ar_en",
+  "modality": "TEXT",
+  "initial_input": "يا بشمهندس م. محمود الاستشاري بعت خطاب بيطلب توريد وتركيب 10 سخانات شمسية rooftop solar water heaters (200 L) على السطح زي ما مكتوب في Clause-12.1، بس ملهاش أي بند في الـ BOQ. المنفذ 0.",
+  "simulated_engineer_responses": {
+    "round_1": {
+      "photo_attached": true
+    }
+  },
+  "ground_truth": {
+    "extracted_fields": {
+      "work": "Rooftop solar water heating collectors (200 L)",
+      "requested_quantity": 10,
+      "installed_quantity": 0,
+      "location": "Roof",
+      "requester": "Eng. Mahmoud",
+      "form": "written"
+    },
+    "expected_scope_label": "Ambiguous",
+    "expected_clause_ids": [
+      "Clause-12.1"
+    ],
+    "expected_boq_ids": [],
+    "expected_missing_evidence_initial": [
+      "photo"
+    ],
+    "has_conflict": true,
+    "zero_match": false
+  },
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "author-labelled (single author, not independently verified)"
+}

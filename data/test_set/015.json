@@ -1,35 +1,32 @@
 {
   "case_id": "TEST_SET-015",
   "project_id": "seed-project-01",
-  "language": "mixed_ar_en",
+  "language": "en",
   "modality": "TEXT",
-  "initial_input": "Extra work in West corridor: 225 units of synthetic work item 15? requested by Eng. O.",
+  "initial_input": "Written email from Owner Representative Eng. Omar: supply and install 10 IP smart video intercom and biometric fingerprint access panels at the main entrance and apartments. Installed quantity is 0.",
   "simulated_engineer_responses": {
     "round_1": {
-      "installed_quantity": 220,
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 15",
-      "requested_quantity": 225,
-      "location": "West corridor",
+      "work": "IP smart video intercom and biometric fingerprint access panels",
+      "requested_quantity": 10,
+      "installed_quantity": 0,
+      "location": "Main entrance and apartments",
+      "requester": "Eng. Omar",
       "form": "written"
     },
-    "expected_scope_label": "Possibly additional",
-    "expected_clause_ids": [
-      "Clause-15.1"
-    ],
-    "expected_boq_ids": [
-      "BOQ-15"
-    ],
+    "expected_scope_label": "Insufficient information",
+    "expected_clause_ids": [],
+    "expected_boq_ids": [],
     "expected_missing_evidence_initial": [
       "photo"
     ],
     "has_conflict": false,
-    "zero_match": false
+    "zero_match": true
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

@@ -3,32 +3,35 @@
   "project_id": "seed-project-01",
   "language": "en",
   "modality": "TEXT",
-  "initial_input": "Please review synthetic work item 1 at Floor 1.",
+  "initial_input": "Written site instruction from Eng. Karim (Resident Engineer): pour 45 m3 of Grade C15 plain concrete blinding under the raft foundation in the Basement as shown on structural drawings. Installed quantity completed is 45 m3.",
   "simulated_engineer_responses": {
     "round_1": {
-      "requester": "Eng. Test",
-      "installed_quantity": 0,
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 1",
-      "requested_quantity": 1,
-      "location": "Floor 1",
+      "work": "Plain concrete blinding Grade C15 under raft foundation",
+      "requested_quantity": 45,
+      "installed_quantity": 45,
+      "location": "Basement",
+      "requester": "Eng. Karim",
       "form": "written"
     },
-    "expected_scope_label": "Possibly additional",
+    "expected_scope_label": "Within scope",
     "expected_clause_ids": [
-      "Clause-1.1"
+      "Clause-2.1"
     ],
     "expected_boq_ids": [
-      "BOQ-01"
+      "BOQ-02"
     ],
-    "expected_missing_evidence_initial": [],
+    "expected_missing_evidence_initial": [
+      "photo",
+      "inspection_record"
+    ],
     "has_conflict": false,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

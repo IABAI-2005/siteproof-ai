@@ -3,7 +3,7 @@
   "project_id": "seed-project-01",
   "language": "en",
   "modality": "SITE_REPORT",
-  "initial_input": "Site report: synthetic work item 14, 140 units at Plant room. Requester Eng. N; installed quantity 140.",
+  "initial_input": "Daily site report note: during the site walk on the driveway, Client Representative Eng. Sameh verbally instructed us (no written order yet) to lay extra precast concrete kerbstones bringing the total length to 165 m instead of 120 m in BOQ-29. Installed quantity is 140 m.",
   "simulated_engineer_responses": {
     "round_1": {
       "photo_attached": true
@@ -11,24 +11,29 @@
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 14",
-      "requested_quantity": 140,
-      "location": "Plant room",
-      "form": "written"
+      "work": "Precast concrete kerbstones along driveway",
+      "requested_quantity": 165,
+      "installed_quantity": 140,
+      "location": "Driveway",
+      "requester": "Eng. Sameh",
+      "form": "verbal"
     },
-    "expected_scope_label": "Within scope",
+    "expected_scope_label": "Possibly additional",
     "expected_clause_ids": [
-      "Clause-14.1"
+      "Clause-15.1",
+      "Clause-20.1"
     ],
     "expected_boq_ids": [
-      "BOQ-14"
+      "BOQ-29"
     ],
     "expected_missing_evidence_initial": [
-      "photo"
+      "photo",
+      "written_instruction",
+      "measurement_sheet"
     ],
     "has_conflict": false,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

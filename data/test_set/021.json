@@ -1,0 +1,37 @@
+{
+  "case_id": "TEST_SET-021",
+  "project_id": "seed-project-01",
+  "language": "en",
+  "modality": "TEXT",
+  "initial_input": "Written instruction from Eng. Heba (Consultant): complete 920 m2 of glazed 300x600 mm ceramic wall tiling in all apartment bathrooms and kitchens per Clause-6.1 and BOQ-13. Installed quantity is 920 m2.",
+  "simulated_engineer_responses": {
+    "round_1": {
+      "photo_attached": true
+    }
+  },
+  "ground_truth": {
+    "extracted_fields": {
+      "work": "Glazed 300x600 mm ceramic wall tiles",
+      "requested_quantity": 920,
+      "installed_quantity": 920,
+      "location": "Apartment bathrooms and kitchens",
+      "requester": "Eng. Heba",
+      "form": "written"
+    },
+    "expected_scope_label": "Within scope",
+    "expected_clause_ids": [
+      "Clause-6.1"
+    ],
+    "expected_boq_ids": [
+      "BOQ-13"
+    ],
+    "expected_missing_evidence_initial": [
+      "photo",
+      "measurement_sheet"
+    ],
+    "has_conflict": false,
+    "zero_match": false
+  },
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "author-labelled (single author, not independently verified)"
+}

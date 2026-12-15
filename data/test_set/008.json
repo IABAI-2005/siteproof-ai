@@ -3,7 +3,7 @@
   "project_id": "seed-project-01",
   "language": "en",
   "modality": "PHOTO_CAPTION",
-  "initial_input": "Caption: Synthetic work item 8, 80 units, Lobby. Requested by Eng. H; installed quantity 80.",
+  "initial_input": "Photo caption (written RFI reply by Eng. Nadia): completed 380 m2 of two-coat cementitious wet-area waterproofing in Floor 1 to Floor 5 bathrooms and kitchens. Installed quantity is 380 m2.",
   "simulated_engineer_responses": {
     "round_1": {
       "photo_attached": true
@@ -11,24 +11,27 @@
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 8",
-      "requested_quantity": 80,
-      "location": "Lobby",
+      "work": "Two-coat cementitious wet-area waterproofing",
+      "requested_quantity": 380,
+      "installed_quantity": 380,
+      "location": "Floors 1 to 5 bathrooms and kitchens",
+      "requester": "Eng. Nadia",
       "form": "written"
     },
     "expected_scope_label": "Within scope",
     "expected_clause_ids": [
-      "Clause-8.1"
+      "Clause-5.1"
     ],
     "expected_boq_ids": [
-      "BOQ-08"
+      "BOQ-11"
     ],
     "expected_missing_evidence_initial": [
-      "photo"
+      "photo",
+      "inspection_record"
     ],
     "has_conflict": false,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

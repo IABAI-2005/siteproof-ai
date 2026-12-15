@@ -1,35 +1,32 @@
 {
   "case_id": "TEST_SET-009",
   "project_id": "seed-project-01",
-  "language": "mixed_ar_en",
+  "language": "ar",
   "modality": "TEXT",
-  "initial_input": "Please install extra 115 units of synthetic work item 9 at Floor 9. ??????? ?? Eng. I.",
+  "initial_input": "يا هندسة المالك م. عصام بعت رسالة مكتوبة على الواتساب عايز نعمل 1 برجولة خشب وقعدة شواء على السطح جنب السور، بس البند ده مش موجود لا في العقد ولا في المقايسة. الكمية المنفذة 0.",
   "simulated_engineer_responses": {
     "round_1": {
-      "installed_quantity": 100,
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 9",
-      "requested_quantity": 115,
-      "location": "Floor 9",
+      "work": "Wooden rooftop pergola and BBQ seating deck",
+      "requested_quantity": 1,
+      "installed_quantity": 0,
+      "location": "Roof",
+      "requester": "Eng. Essam",
       "form": "written"
     },
-    "expected_scope_label": "Possibly additional",
-    "expected_clause_ids": [
-      "Clause-9.1"
-    ],
-    "expected_boq_ids": [
-      "BOQ-09"
-    ],
+    "expected_scope_label": "Insufficient information",
+    "expected_clause_ids": [],
+    "expected_boq_ids": [],
     "expected_missing_evidence_initial": [
       "photo"
     ],
     "has_conflict": false,
-    "zero_match": false
+    "zero_match": true
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

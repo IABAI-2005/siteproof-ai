@@ -1,35 +1,42 @@
 {
   "case_id": "TEST_SET-011",
   "project_id": "seed-project-01",
-  "language": "ar",
+  "language": "mixed_ar_en",
   "modality": "TEXT",
-  "initial_input": "???? ????? 165 ???? ?? synthetic work item 11 ?? Level 2 ???? ?? Eng. K.",
+  "initial_input": "الاستشاري طلب كتابةً نزود مواسير التغذية PN20 PPR للسطح ولخزانات المية بحيث الطول الكلي يبقى 760 m بدل 640 m في BOQ-22.",
   "simulated_engineer_responses": {
     "round_1": {
-      "installed_quantity": 160,
+      "requester": "Eng. Youssef"
+    },
+    "round_2": {
+      "installed_quantity": 680,
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 11",
-      "requested_quantity": 165,
-      "location": "Level 2",
+      "work": "PN20 PPR potable water supply piping",
+      "requested_quantity": 760,
+      "location": "Roof and water tank risers",
       "form": "written"
     },
     "expected_scope_label": "Possibly additional",
     "expected_clause_ids": [
-      "Clause-11.1"
+      "Clause-11.1",
+      "Clause-20.1"
     ],
     "expected_boq_ids": [
-      "BOQ-11"
+      "BOQ-22"
     ],
     "expected_missing_evidence_initial": [
-      "photo"
+      "requester_identity",
+      "installed_quantity",
+      "photo",
+      "inspection_record"
     ],
     "has_conflict": false,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

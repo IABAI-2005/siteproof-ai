@@ -1,0 +1,38 @@
+{
+  "case_id": "TEST_SET-024",
+  "project_id": "seed-project-01",
+  "language": "en",
+  "modality": "VOICE",
+  "initial_input": "During site inspection in the Basement, we were verbally told to rework part of the drainage layout near the ramp, but no drawings, pipe sizes, or quantities were provided.",
+  "simulated_engineer_responses": {
+    "round_1": {
+      "requester": "Basement Site Coordinator"
+    },
+    "round_2": {
+      "installed_quantity": 0
+    },
+    "round_3": {
+      "photo_attached": true
+    }
+  },
+  "ground_truth": {
+    "extracted_fields": {
+      "work": "Rework basement drainage layout near ramp",
+      "location": "Basement ramp",
+      "form": "verbal"
+    },
+    "expected_scope_label": "Insufficient information",
+    "expected_clause_ids": [],
+    "expected_boq_ids": [],
+    "expected_missing_evidence_initial": [
+      "requester_identity",
+      "installed_quantity",
+      "photo",
+      "written_instruction"
+    ],
+    "has_conflict": false,
+    "zero_match": true
+  },
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "author-labelled (single author, not independently verified)"
+}

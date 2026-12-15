@@ -1,0 +1,37 @@
+{
+  "case_id": "TEST_SET-025",
+  "project_id": "seed-project-01",
+  "language": "en",
+  "modality": "TEXT",
+  "initial_input": "Written instruction from Consultant Eng. Amr: supply and install 36 fire hose reel cabinets and addressable smoke detectors across Basement, Ground, and Floors 1 to 5 per Clause-13.1 and BOQ-27. Installed quantity is 36.",
+  "simulated_engineer_responses": {
+    "round_1": {
+      "photo_attached": true
+    }
+  },
+  "ground_truth": {
+    "extracted_fields": {
+      "work": "Fire hose reel cabinets and addressable smoke detectors",
+      "requested_quantity": 36,
+      "installed_quantity": 36,
+      "location": "All floors (Basement to Floor 5)",
+      "requester": "Eng. Amr",
+      "form": "written"
+    },
+    "expected_scope_label": "Within scope",
+    "expected_clause_ids": [
+      "Clause-13.1"
+    ],
+    "expected_boq_ids": [
+      "BOQ-27"
+    ],
+    "expected_missing_evidence_initial": [
+      "photo",
+      "inspection_record"
+    ],
+    "has_conflict": false,
+    "zero_match": false
+  },
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "author-labelled (single author, not independently verified)"
+}

@@ -1,38 +1,36 @@
 {
   "case_id": "TEST_SET-012",
   "project_id": "seed-project-01",
-  "language": "ar",
+  "language": "en",
   "modality": "TEXT",
-  "initial_input": "???????? ???????? ?? synthetic work item 12 ?? Service area ????? ?? ???????? ?????????.",
+  "initial_input": "Written instruction from Consultant Eng. Dina: install 50 internal flush HDF bedroom and bathroom doors with stainless steel hardware across Floors 1 to 5 per Clause-9.1 and BOQ-18. Installed quantity is 50.",
   "simulated_engineer_responses": {
     "round_1": {
-      "requester": "Eng. L",
-      "installed_quantity": 120
-    },
-    "round_2": {
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 12",
-      "requested_quantity": 120,
-      "location": "Service area",
+      "work": "Internal flush HDF bedroom and bathroom doors",
+      "requested_quantity": 50,
+      "installed_quantity": 50,
+      "location": "Floors 1 to 5",
+      "requester": "Eng. Dina",
       "form": "written"
     },
-    "expected_scope_label": "Ambiguous",
+    "expected_scope_label": "Within scope",
     "expected_clause_ids": [
-      "Clause-12.1"
+      "Clause-9.1"
     ],
     "expected_boq_ids": [
-      "BOQ-12"
+      "BOQ-18"
     ],
     "expected_missing_evidence_initial": [
       "photo"
     ],
-    "has_conflict": true,
+    "has_conflict": false,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

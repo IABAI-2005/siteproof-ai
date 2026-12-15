@@ -1,36 +1,42 @@
 {
   "case_id": "TEST_SET-002",
   "project_id": "seed-project-01",
-  "language": "en",
+  "language": "mixed_ar_en",
   "modality": "TEXT",
-  "initial_input": "Install synthetic work item 2 at Floor 2. The site note says 20 units while the contract and BOQ appear to disagree.",
+  "initial_input": "جالنا إيميل رسمي نعمل محارة داخلية زيادة في الدور الرابع والخامس بحيث إجمالي الـ internal plastering يوصل 5950 m2 بدل كمية المقايسة 5400 m2.",
   "simulated_engineer_responses": {
     "round_1": {
-      "installed_quantity": 20,
-      "requester": "Eng. B",
+      "requester": "Eng. Mostafa"
+    },
+    "round_2": {
+      "installed_quantity": 5600,
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 2",
-      "requested_quantity": 20,
-      "location": "Floor 2",
+      "work": "Internal 20 mm cement-sand plastering",
+      "requested_quantity": 5950,
+      "location": "Floors 4 and 5",
       "form": "written"
     },
-    "expected_scope_label": "Ambiguous",
+    "expected_scope_label": "Possibly additional",
     "expected_clause_ids": [
-      "Clause-2.1"
+      "Clause-4.1",
+      "Clause-20.1"
     ],
     "expected_boq_ids": [
-      "BOQ-02"
+      "BOQ-08"
     ],
     "expected_missing_evidence_initial": [
-      "photo"
+      "requester_identity",
+      "installed_quantity",
+      "photo",
+      "measurement_sheet"
     ],
-    "has_conflict": true,
+    "has_conflict": false,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

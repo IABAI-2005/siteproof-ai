@@ -1,35 +1,39 @@
 {
   "case_id": "TEST_SET-005",
   "project_id": "seed-project-01",
-  "language": "en",
+  "language": "ar",
   "modality": "VOICE",
-  "initial_input": "Voice transcript: add 75 units of synthetic work item 5 on the Roof; requested by Eng. E.",
+  "initial_input": "يا هندسة المهندس حسام ممثل المالك قالنا بالكلام في الموقع من غير أمر كتابي نزود كشافات الليد في السلالم والطرقات عشان الإجمالي يبقى 295 كشاف بدل 240، وإحنا ركبنا فعلا 270 كشاف في الأدوار المتكررة.",
   "simulated_engineer_responses": {
     "round_1": {
-      "installed_quantity": 70,
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 5",
-      "requested_quantity": 75,
-      "location": "Roof",
+      "work": "Recessed LED downlights and stairwell luminaires",
+      "requested_quantity": 295,
+      "installed_quantity": 270,
+      "location": "Typical floors and stairwells",
+      "requester": "Eng. Hossam",
       "form": "verbal"
     },
     "expected_scope_label": "Possibly additional",
     "expected_clause_ids": [
-      "Clause-5.1"
+      "Clause-10.1",
+      "Clause-20.1"
     ],
     "expected_boq_ids": [
-      "BOQ-05"
+      "BOQ-21"
     ],
     "expected_missing_evidence_initial": [
-      "photo"
+      "photo",
+      "written_instruction",
+      "inspection_record"
     ],
     "has_conflict": false,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

@@ -1,36 +1,36 @@
 {
   "case_id": "TEST_SET-016",
   "project_id": "seed-project-01",
-  "language": "en",
+  "language": "ar",
   "modality": "TEXT",
-  "initial_input": "The contract says synthetic work item 16 is copper but site asks for aluminum at the Electrical riser; quantity 160.",
+  "initial_input": "أمر شغل مكتوب من م. سامي استشاري الموقع: استكمال أعمال الدهانات الداخلية بلاستيك مط قابل للغسيل بمساحة 5400 متر مربع في الشقق والممرات طبقا للمقايسة. الكمية المنفذة حتى الآن 5400 متر مربع.",
   "simulated_engineer_responses": {
     "round_1": {
-      "requester": "Eng. P",
-      "installed_quantity": 160,
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 16",
-      "requested_quantity": 160,
-      "location": "Electrical riser",
+      "work": "Internal washable matte acrylic emulsion paint",
+      "requested_quantity": 5400,
+      "installed_quantity": 5400,
+      "location": "Apartments and corridors",
+      "requester": "Eng. Samy",
       "form": "written"
     },
-    "expected_scope_label": "Ambiguous",
+    "expected_scope_label": "Within scope",
     "expected_clause_ids": [
-      "Clause-16.1"
+      "Clause-7.1"
     ],
     "expected_boq_ids": [
-      "BOQ-16"
+      "BOQ-14"
     ],
     "expected_missing_evidence_initial": [
       "photo"
     ],
-    "has_conflict": true,
+    "has_conflict": false,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

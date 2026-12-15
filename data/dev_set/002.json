@@ -3,32 +3,38 @@
   "project_id": "seed-project-01",
   "language": "en",
   "modality": "TEXT",
-  "initial_input": "Please review synthetic work item 2 at Floor 2.",
+  "initial_input": "Written email from Client Representative Eng. Hany: increase internal 120 mm cement blockwork partitions on Floor 3 so total project quantity reaches 2250 m2 to add maid rooms.",
   "simulated_engineer_responses": {
     "round_1": {
-      "requester": "Eng. Test",
-      "installed_quantity": 0,
+      "installed_quantity": 2100
+    },
+    "round_2": {
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 2",
-      "requested_quantity": 2,
-      "location": "Floor 2",
+      "work": "Internal 120 mm cement blockwork partitions",
+      "requested_quantity": 2250,
+      "location": "Floor 3",
+      "requester": "Eng. Hany",
       "form": "written"
     },
-    "expected_scope_label": "Ambiguous",
+    "expected_scope_label": "Possibly additional",
     "expected_clause_ids": [
-      "Clause-2.1"
+      "Clause-3.1",
+      "Clause-20.1"
     ],
     "expected_boq_ids": [
-      "BOQ-02"
+      "BOQ-07"
     ],
-    "expected_missing_evidence_initial": [],
-    "has_conflict": true,
+    "expected_missing_evidence_initial": [
+      "installed_quantity",
+      "photo"
+    ],
+    "has_conflict": false,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

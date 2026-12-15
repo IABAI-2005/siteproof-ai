@@ -3,32 +3,33 @@
   "project_id": "seed-project-01",
   "language": "en",
   "modality": "TEXT",
-  "initial_input": "Please review synthetic work item 5 at Floor 5.",
+  "initial_input": "Written request from Client Representative Eng. Magdy: supply and install 2 electric vehicle fast-charging stations in the Basement parking bays.",
   "simulated_engineer_responses": {
     "round_1": {
-      "requester": "Eng. Test",
-      "installed_quantity": 0,
+      "installed_quantity": 0
+    },
+    "round_2": {
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 5",
-      "requested_quantity": 5,
-      "location": "Floor 5",
+      "work": "Electric vehicle fast-charging stations",
+      "requested_quantity": 2,
+      "location": "Basement parking bays",
+      "requester": "Eng. Magdy",
       "form": "written"
     },
-    "expected_scope_label": "Possibly additional",
-    "expected_clause_ids": [
-      "Clause-5.1"
+    "expected_scope_label": "Insufficient information",
+    "expected_clause_ids": [],
+    "expected_boq_ids": [],
+    "expected_missing_evidence_initial": [
+      "installed_quantity",
+      "photo"
     ],
-    "expected_boq_ids": [
-      "BOQ-05"
-    ],
-    "expected_missing_evidence_initial": [],
     "has_conflict": false,
-    "zero_match": false
+    "zero_match": true
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

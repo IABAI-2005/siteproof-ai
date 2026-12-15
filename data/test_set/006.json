@@ -1,38 +1,35 @@
 {
   "case_id": "TEST_SET-006",
   "project_id": "seed-project-01",
-  "language": "mixed_ar_en",
+  "language": "en",
   "modality": "TEXT",
-  "initial_input": "?? Basement ?????? 60 ?? synthetic work item 6? ??? specification ?? ????? ?????? ?? ???????.",
+  "initial_input": "Written instruction from Project Director Eng. Walid: supply, install, and commission 1 8-passenger 630 kg MRL electric passenger elevator serving Basement to Floor 5 per Contract Clause-14.1; however, no elevator line item appears anywhere in the BOQ. Installed quantity is 0.",
   "simulated_engineer_responses": {
     "round_1": {
-      "requester": "Eng. F",
-      "installed_quantity": 60
-    },
-    "round_2": {
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 6",
-      "requested_quantity": 60,
-      "location": "Basement",
+      "work": "8-passenger 630 kg MRL electric passenger elevator",
+      "requested_quantity": 1,
+      "installed_quantity": 0,
+      "location": "Elevator shaft (Basement to Floor 5)",
+      "requester": "Eng. Walid",
       "form": "written"
     },
     "expected_scope_label": "Ambiguous",
     "expected_clause_ids": [
-      "Clause-6.1"
+      "Clause-14.1"
     ],
-    "expected_boq_ids": [
-      "BOQ-06"
-    ],
+    "expected_boq_ids": [],
     "expected_missing_evidence_initial": [
-      "photo"
+      "photo",
+      "inspection_record"
     ],
     "has_conflict": true,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

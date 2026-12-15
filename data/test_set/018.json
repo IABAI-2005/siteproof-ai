@@ -3,32 +3,40 @@
   "project_id": "seed-project-01",
   "language": "en",
   "modality": "TEXT",
-  "initial_input": "Complete the listed 180 units of synthetic work item 18 at Reception; requested by Eng. R and installed 180.",
+  "initial_input": "Written structural revision issued for thickened transfer beams on Ground Floor and Roof, increasing total superstructure Grade C35 reinforced concrete to 745 m3 (65 m3 above BOQ-04).",
   "simulated_engineer_responses": {
     "round_1": {
+      "requester": "Eng. Ashraf"
+    },
+    "round_2": {
+      "installed_quantity": 710,
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 18",
-      "requested_quantity": 180,
-      "location": "Reception",
+      "work": "Superstructure Grade C35 reinforced concrete",
+      "requested_quantity": 745,
+      "location": "Ground Floor and Roof",
       "form": "written"
     },
-    "expected_scope_label": "Within scope",
+    "expected_scope_label": "Possibly additional",
     "expected_clause_ids": [
-      "Clause-18.1"
+      "Clause-2.1",
+      "Clause-20.1"
     ],
     "expected_boq_ids": [
-      "BOQ-18"
+      "BOQ-04"
     ],
     "expected_missing_evidence_initial": [
-      "photo"
+      "requester_identity",
+      "installed_quantity",
+      "photo",
+      "inspection_record"
     ],
     "has_conflict": false,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

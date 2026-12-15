@@ -1,38 +1,37 @@
 {
   "case_id": "TEST_SET-017",
   "project_id": "seed-project-01",
-  "language": "ar",
-  "modality": "VOICE",
-  "initial_input": "????? ????: ?????? synthetic work item 17 ?? Roof plant? ?????? 170.",
+  "language": "en",
+  "modality": "TEXT",
+  "initial_input": "Written instruction from Civil Defense Consultant Eng. Bassem: install 1 complete basement fire-fighting booster pump set comprising electric duty pump, diesel standby pump, and jockey pump per Clause-13.1, whereas BOQ-26 only prices a single electric pump with no standby diesel or jockey pump. Installed quantity is 0.",
   "simulated_engineer_responses": {
     "round_1": {
-      "requester": "Eng. Q"
-    },
-    "round_2": {
-      "installed_quantity": 170,
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 17",
-      "requested_quantity": 170,
-      "location": "Roof plant",
-      "form": "verbal"
+      "work": "Fire-fighting booster pump set (electric duty, diesel standby, and jockey pump)",
+      "requested_quantity": 1,
+      "installed_quantity": 0,
+      "location": "Basement pump room",
+      "requester": "Eng. Bassem",
+      "form": "written"
     },
-    "expected_scope_label": "Insufficient information",
+    "expected_scope_label": "Ambiguous",
     "expected_clause_ids": [
-      "Clause-17.1"
+      "Clause-13.1"
     ],
     "expected_boq_ids": [
-      "BOQ-17"
+      "BOQ-26"
     ],
     "expected_missing_evidence_initial": [
-      "photo"
+      "photo",
+      "inspection_record"
     ],
-    "has_conflict": false,
+    "has_conflict": true,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

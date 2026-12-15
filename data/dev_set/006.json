@@ -3,32 +3,35 @@
   "project_id": "seed-project-01",
   "language": "mixed_ar_en",
   "modality": "TEXT",
-  "initial_input": "Please review synthetic work item 6 at Floor 6.",
+  "initial_input": "يا بشمهندس بخصوص الـ roof waterproofing على السطح بمساحة 420 m2، الاستشاري م. شريف بعت ميل بيطلب ننفذ طبقتين APP 4mm مع عزل حراري XPS 50mm زي Clause-5.1 لكن المقايسة BOQ-10 فيها طبقة واحدة 3mm بس من غير XPS. الكمية المنفذة حاليا 0 m2.",
   "simulated_engineer_responses": {
     "round_1": {
-      "requester": "Eng. Test",
-      "installed_quantity": 0,
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 6",
-      "requested_quantity": 6,
-      "location": "Floor 6",
+      "work": "Roof waterproofing membrane and thermal insulation",
+      "requested_quantity": 420,
+      "installed_quantity": 0,
+      "location": "Main roof slab",
+      "requester": "Eng. Sherif",
       "form": "written"
     },
     "expected_scope_label": "Ambiguous",
     "expected_clause_ids": [
-      "Clause-6.1"
+      "Clause-5.1"
     ],
     "expected_boq_ids": [
-      "BOQ-06"
+      "BOQ-10"
     ],
-    "expected_missing_evidence_initial": [],
+    "expected_missing_evidence_initial": [
+      "photo",
+      "inspection_record"
+    ],
     "has_conflict": true,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

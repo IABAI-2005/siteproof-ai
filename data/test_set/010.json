@@ -3,34 +3,35 @@
   "project_id": "seed-project-01",
   "language": "en",
   "modality": "TEXT",
-  "initial_input": "At the Loading bay, contract requirement for synthetic work item 10 is 90 units but the BOQ lists 100; the instruction requests 100.",
+  "initial_input": "Written instruction from Consultant Eng. Tamer: tile all apartment living rooms, bedrooms, and corridors on Floors 1 to 5 with 600x600 mm matte porcelain floor tiles covering 1450 m2 per Clause-6.1, while BOQ-12 only allows 1150 m2. Installed quantity to date is 1150 m2.",
   "simulated_engineer_responses": {
     "round_1": {
-      "requester": "Eng. J",
-      "installed_quantity": 100,
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 10",
-      "requested_quantity": 100,
-      "location": "Loading bay",
+      "work": "600x600 mm matte porcelain floor tiles",
+      "requested_quantity": 1450,
+      "installed_quantity": 1150,
+      "location": "Floors 1 to 5 apartments and corridors",
+      "requester": "Eng. Tamer",
       "form": "written"
     },
     "expected_scope_label": "Ambiguous",
     "expected_clause_ids": [
-      "Clause-10.1"
+      "Clause-6.1"
     ],
     "expected_boq_ids": [
-      "BOQ-10"
+      "BOQ-12"
     ],
     "expected_missing_evidence_initial": [
-      "photo"
+      "photo",
+      "measurement_sheet"
     ],
     "has_conflict": true,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

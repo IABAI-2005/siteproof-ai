@@ -1,0 +1,42 @@
+{
+  "case_id": "TEST_SET-023",
+  "project_id": "seed-project-01",
+  "language": "ar",
+  "modality": "TEXT",
+  "initial_input": "جالنا خطاب مكتوب نطول السور الخارجي حوالين الجراج عشان الطول الكلي للسور يوصل 112 متر بدل 85 متر اللي في المقايسة في الموقع العام.",
+  "simulated_engineer_responses": {
+    "round_1": {
+      "requester": "Eng. Fouad"
+    },
+    "round_2": {
+      "installed_quantity": 95,
+      "photo_attached": true
+    }
+  },
+  "ground_truth": {
+    "extracted_fields": {
+      "work": "2.2 m masonry perimeter boundary wall",
+      "requested_quantity": 112,
+      "location": "External site around parking area",
+      "form": "written"
+    },
+    "expected_scope_label": "Possibly additional",
+    "expected_clause_ids": [
+      "Clause-15.1",
+      "Clause-20.1"
+    ],
+    "expected_boq_ids": [
+      "BOQ-30"
+    ],
+    "expected_missing_evidence_initial": [
+      "requester_identity",
+      "installed_quantity",
+      "photo",
+      "measurement_sheet"
+    ],
+    "has_conflict": false,
+    "zero_match": false
+  },
+  "label_status": "AUTHOR_LABELLED",
+  "review_note": "author-labelled (single author, not independently verified)"
+}

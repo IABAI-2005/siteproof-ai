@@ -1,34 +1,39 @@
 {
   "case_id": "DEV_SET-003",
   "project_id": "seed-project-01",
-  "language": "mixed_ar_en",
-  "modality": "TEXT",
-  "initial_input": "Please review synthetic work item 3 at Floor 3.",
+  "language": "ar",
+  "modality": "VOICE",
+  "initial_input": "يا هندسة المهندس طارق الاستشاري قالنا شفهيا من غير ورقة رسمية نزود مخارج البرايز 16 أمبير في العمارة عشان الإجمالي يبقى 210 مخرج بدل 180، وإحنا ركبنا فعلا 195 مخرج في الدور التاني والتالت.",
   "simulated_engineer_responses": {
     "round_1": {
-      "requester": "Eng. Test",
-      "installed_quantity": 0,
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 3",
-      "requested_quantity": 3,
-      "location": "Floor 3",
-      "form": "written"
+      "work": "16A twin power socket points",
+      "requested_quantity": 210,
+      "installed_quantity": 195,
+      "location": "Floors 2 and 3",
+      "requester": "Eng. Tarek",
+      "form": "verbal"
     },
-    "expected_scope_label": "Insufficient information",
+    "expected_scope_label": "Possibly additional",
     "expected_clause_ids": [
-      "Clause-3.1"
+      "Clause-10.1",
+      "Clause-20.1"
     ],
     "expected_boq_ids": [
-      "BOQ-03"
+      "BOQ-20"
     ],
-    "expected_missing_evidence_initial": [],
+    "expected_missing_evidence_initial": [
+      "photo",
+      "written_instruction",
+      "inspection_record"
+    ],
     "has_conflict": false,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

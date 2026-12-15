@@ -3,34 +3,35 @@
   "project_id": "seed-project-01",
   "language": "mixed_ar_en",
   "modality": "TEXT",
-  "initial_input": "Please assess 25 units of Unmatched drainage support at the South boundary; no matching BOQ item is known.",
+  "initial_input": "يا هندسة م. أيمن الاستشاري بعت خطاب رسمي لتوريد وتركيب 280 m2 شبابيك وأبواب بلكونات ألومنيوم thermally broken و double-glazed Low-E 24mm طبقا لـ Clause-8.1، بس BOQ-16 مسعرة قطاع عادي non-thermal وزجاج single 6mm. المنفذ حاليا 0 m2.",
   "simulated_engineer_responses": {
     "round_1": {
-      "requester": "Eng. M"
-    },
-    "round_2": {
-      "installed_quantity": 25,
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Unmatched drainage support",
-      "requested_quantity": 25,
-      "location": "South boundary",
+      "work": "Thermally broken double-glazed Low-E aluminum windows and balcony doors",
+      "requested_quantity": 280,
+      "installed_quantity": 0,
+      "location": "Exterior apartment facades",
+      "requester": "Eng. Ayman",
       "form": "written"
     },
-    "expected_scope_label": "Insufficient information",
+    "expected_scope_label": "Ambiguous",
     "expected_clause_ids": [
-      "Clause-13.1"
+      "Clause-8.1"
     ],
-    "expected_boq_ids": [],
+    "expected_boq_ids": [
+      "BOQ-16"
+    ],
     "expected_missing_evidence_initial": [
-      "photo"
+      "photo",
+      "inspection_record"
     ],
-    "has_conflict": false,
-    "zero_match": true
+    "has_conflict": true,
+    "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

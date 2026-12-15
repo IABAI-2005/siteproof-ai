@@ -3,38 +3,35 @@
   "project_id": "seed-project-01",
   "language": "en",
   "modality": "TEXT",
-  "initial_input": "Install 15 units of synthetic work item 1 at Floor 1; requester Eng. A. Photo and installed count will follow.",
+  "initial_input": "Written site instruction from Resident Engineer Eng. Adel: complete 950 m3 of bulk excavation in sandy soil for the Basement and raft foundation per structural drawings. Installed quantity is 950 m3.",
   "simulated_engineer_responses": {
     "round_1": {
-      "requester": "Eng. A"
-    },
-    "round_2": {
-      "installed_quantity": 15
-    },
-    "round_3": {
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 1",
-      "requested_quantity": 15,
-      "location": "Floor 1",
+      "work": "Bulk excavation in sandy soil for basement and raft foundation",
+      "requested_quantity": 950,
+      "installed_quantity": 950,
+      "location": "Basement",
+      "requester": "Eng. Adel",
       "form": "written"
     },
-    "expected_scope_label": "Possibly additional",
+    "expected_scope_label": "Within scope",
     "expected_clause_ids": [
-      "Clause-1.1"
+      "Clause-2.1"
     ],
     "expected_boq_ids": [
       "BOQ-01"
     ],
     "expected_missing_evidence_initial": [
-      "photo"
+      "photo",
+      "inspection_record"
     ],
     "has_conflict": false,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

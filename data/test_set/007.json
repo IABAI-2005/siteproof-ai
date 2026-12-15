@@ -3,36 +3,43 @@
   "project_id": "seed-project-01",
   "language": "en",
   "modality": "TEXT",
-  "initial_input": "Please assess synthetic work item 7 for the East wing. Quantity is not yet confirmed.",
+  "initial_input": "Site note received to extend the 60 mm interlocking concrete pavers around the rear service yard so total paving reaches 460 m2 (120 m2 above BOQ-28). Joint measurement required per Clause-18.1.",
   "simulated_engineer_responses": {
     "round_1": {
-      "installed_quantity": 70
+      "requester": "Eng. Khaled"
     },
     "round_2": {
-      "requester": "Eng. G",
+      "installed_quantity": 390
+    },
+    "round_3": {
       "photo_attached": true
     }
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 7",
-      "requested_quantity": 70,
-      "location": "East wing",
+      "work": "60 mm interlocking concrete pavers",
+      "requested_quantity": 460,
+      "location": "Rear service yard",
       "form": "written"
     },
-    "expected_scope_label": "Insufficient information",
+    "expected_scope_label": "Possibly additional",
     "expected_clause_ids": [
-      "Clause-7.1"
+      "Clause-15.1",
+      "Clause-18.1"
     ],
     "expected_boq_ids": [
-      "BOQ-07"
+      "BOQ-28"
     ],
     "expected_missing_evidence_initial": [
-      "photo"
+      "requester_identity",
+      "installed_quantity",
+      "photo",
+      "measurement_sheet",
+      "inspection_record"
     ],
     "has_conflict": false,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }

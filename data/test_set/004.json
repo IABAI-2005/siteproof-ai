@@ -3,7 +3,7 @@
   "project_id": "seed-project-01",
   "language": "en",
   "modality": "TEXT",
-  "initial_input": "Complete 20 units of synthetic work item 4 at Floor 4, within the listed allowance. Requested by Eng. D; installed 20.",
+  "initial_input": "Written instruction from Eng. Mona (Consultant): cast 320 m3 of Grade C35 reinforced concrete for the raft foundation and Basement retaining walls in full compliance with Clause-2.1 and attach dated site photos per procedural Clause-17.1. Installed quantity is 320 m3.",
   "simulated_engineer_responses": {
     "round_1": {
       "photo_attached": true
@@ -11,24 +11,28 @@
   },
   "ground_truth": {
     "extracted_fields": {
-      "work": "Synthetic work item 4",
-      "requested_quantity": 20,
-      "location": "Floor 4",
+      "work": "Reinforced concrete Grade C35 for raft foundation and basement retaining walls",
+      "requested_quantity": 320,
+      "installed_quantity": 320,
+      "location": "Basement",
+      "requester": "Eng. Mona",
       "form": "written"
     },
     "expected_scope_label": "Within scope",
     "expected_clause_ids": [
-      "Clause-4.1"
+      "Clause-2.1",
+      "Clause-17.1"
     ],
     "expected_boq_ids": [
-      "BOQ-04"
+      "BOQ-03"
     ],
     "expected_missing_evidence_initial": [
-      "photo"
+      "photo",
+      "inspection_record"
     ],
     "has_conflict": false,
     "zero_match": false
   },
   "label_status": "AUTHOR_LABELLED",
-  "review_note": "Manually authored synthetic labels; independent team verification is pending."
+  "review_note": "author-labelled (single author, not independently verified)"
 }
