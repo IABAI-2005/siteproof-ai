@@ -221,6 +221,37 @@ class CDPBrowser:
     async def get_visible_text(self) -> str:
         return await self.js("document.body.innerText || ''")
 
+    async def get_combobox_values(self) -> list[str]:
+        return await self.js("""
+            Array.from(document.querySelectorAll('input[role="combobox"]')).map(el => el.value || '')
+        """) or []
+
+    async def set_sidebar_number_input(self, value: int) -> bool:
+        focused = await self.js("""
+            (() => {
+                const inp = document.querySelector('[data-testid="stSidebar"] input[type="number"]');
+                if (!inp) return false;
+                inp.scrollIntoView({block: 'center'});
+                inp.focus();
+                inp.select();
+                return true;
+            })()
+        """)
+        if not focused:
+            return False
+        await asyncio.sleep(0.15)
+        await self.send("Input.dispatchKeyEvent", {"type": "keyDown", "key": "a", "code": "KeyA", "modifiers": 2})
+        await self.send("Input.dispatchKeyEvent", {"type": "keyUp", "key": "a", "code": "KeyA", "modifiers": 2})
+        await self.send("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Backspace", "code": "Backspace"})
+        await self.send("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Backspace", "code": "Backspace"})
+        await self.send("Input.insertText", {"text": str(value)})
+        await asyncio.sleep(0.2)
+        await self.send("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Enter", "code": "Enter"})
+        await self.send("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Enter", "code": "Enter"})
+        await asyncio.sleep(0.7)
+        await self.wait_streamlit_ready(timeout=20.0)
+        return True
+
     async def audit_dom(self, label: str, *, expect_rtl: bool = False, check_narrow: bool = False) -> list[str]:
         issues: list[str] = []
         text = await self.get_visible_text()
@@ -693,7 +724,17 @@ async def run_audit() -> dict:
             await browser.wait_streamlit_ready(timeout=20.0)
             ar_url = await browser.js("window.location.href")
             ar_text_now = await browser.get_visible_text()
-            report["phase1_live"]["ar_modality_translated"] = "رسالة نصية / واتساب" in ar_text_now
+            ar_combos = await browser.get_combobox_values()
+            report["phase1_live"]["ar_modality_translated"] = (
+                "رسالة نصية / واتساب" in ar_text_now
+                or any("رسالة نصية / واتساب" in v for v in ar_combos)
+            )
+            report["phase1_live"]["ar_sidebar_project_ltr"] = await browser.js("""
+                (() => {
+                    const inp = document.querySelector('[data-testid="stSidebar"] [data-testid="stSelectbox"] input[role="combobox"]');
+                    return inp ? getComputedStyle(inp).direction === 'ltr' : false;
+                })()
+            """)
             report["dom_issues"].extend(await browser.audit_dom("live_home_ar", expect_rtl=True, check_narrow=True))
             report["screenshots"].append(str(await browser.screenshot("audit_live_engineer_ar.png")))
             await browser.reload(wait_sec=2.5)
@@ -728,6 +769,22 @@ async def run_audit() -> dict:
                 )
                 report["dom_issues"].extend(await browser.audit_dom("mock_eng_needs_info_en", check_narrow=True))
                 report["screenshots"].append(str(await browser.screenshot("audit_engineer_needs_info_en.png")))
+
+                # Verify Check reminders at +0 days (no alert) vs +6 days (fires NEEDS_INFO reminder)
+                assert await browser.click_button_text("Check reminders")
+                rem_0_text = await browser.get_visible_text()
+                report["phase2_mock_e2e"]["reminders_0_days_none"] = (
+                    "Triggered 0 new reminder(s)." in rem_0_text
+                    and "No active reminders for this check." in rem_0_text
+                )
+                assert await browser.set_sidebar_number_input(6)
+                assert await browser.click_button_text("Check reminders")
+                rem_6_text = await browser.get_visible_text()
+                report["phase2_mock_e2e"]["reminders_6_days_fired"] = (
+                    "Triggered 1 new reminder(s)." in rem_6_text
+                    and "has awaited" in rem_6_text
+                )
+                assert await browser.set_sidebar_number_input(0)
 
                 # Also check Arabic view of NEEDS_INFO form with dynamic evidence controls
                 await browser.click_button_text("العربية")
@@ -947,12 +1004,14 @@ async def run_audit() -> dict:
 
                 # Reload PM view to inspect closed cases + exports + audit timeline + agent message trace
                 await browser.reload(wait_sec=2.5)
+                assert await browser.click_sidebar_radio("Project Manager")
                 await browser.open_expander("Agent message trace")
                 pm_final_text = await browser.get_visible_text()
                 report["phase2_mock_e2e"]["audit_and_trace_render"] = (
                     "Audit timeline" in pm_final_text
                     and "Initial scope assessment" in pm_final_text
                     and "Download PDF" in pm_final_text
+                    and "Closed cases & final archives" in pm_final_text
                 )
                 report["dom_issues"].extend(await browser.audit_dom("mock_pm_closed_en", check_narrow=True))
                 report["screenshots"].append(str(await browser.screenshot("audit_pm_closed_en.png")))
