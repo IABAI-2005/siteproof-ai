@@ -5,7 +5,15 @@ from __future__ import annotations
 import html
 import json
 import os
+import sys
+from pathlib import Path
 from typing import Any
+
+# Hosted Streamlit runs this file directly, so the repository root is not always on
+# sys.path. Add it before importing the shared ui/app packages.
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
 
 import httpx
 
