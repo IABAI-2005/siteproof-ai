@@ -248,6 +248,42 @@ def test_structured_needs_info_update_skips_instruction_extraction():
     assert instruction_agent.calls == 1
 
 
+def test_us1_verbal_missing_written_instruction_routes_to_under_review_with_draft_and_warning():
+    instruction = InstructionRecord(
+        work="Install extra sockets", requested_quantity=15, installed_quantity=15,
+        boq_quantity=10, location="Floor 3", requester="Eng. Tarek", form=InstructionForm.VERBAL,
+        field_confidences={field: 0.95 for field in ("work", "requested_quantity", "installed_quantity", "boq_quantity", "location", "requester", "form")},
+    )
+    evidence = [
+        EvidenceItem(
+            evidence_id=evidence_id, case_id="CASE-1", name=evidence_id, source="test",
+            status=EvidenceStatus.MISSING if evidence_id == "written_instruction" else EvidenceStatus.PRESENT,
+        )
+        for evidence_id in ("requester_identity", "installed_quantity", "photo", "written_instruction")
+    ]
+    service, _, _ = _coordinator_setup(instruction=instruction, evidence=evidence)
+
+    result = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="verbal extra sockets")
+
+    assert result["case"].status is CaseStatus.UNDER_REVIEW
+    assert result["draft"] is not None
+    assert any("written instruction" in warning.lower() for warning in result["draft"].warnings)
+
+
+def test_us1_low_scope_confidence_with_complete_evidence_escalates_directly_to_under_review():
+    low_conf_scope = ScopeAssessment(
+        scope_label=ScopeLabel.POSSIBLY_ADDITIONAL, confidence=0.55,
+        rationale="Uncertain scope classification despite complete site facts.",
+        cited_clause_ids=["Clause-1.1"], cited_boq_ids=["BOQ-1"],
+    )
+    service, _, _ = _coordinator_setup(scope=low_conf_scope)
+
+    result = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="kerb work")
+
+    assert result["case"].status is CaseStatus.UNDER_REVIEW
+    assert result["case"].auto_round_count == 0
+
+
 def test_us3_qs_confirm_within_scope_and_reject_close():
     within_scope = ScopeAssessment(
         scope_label=ScopeLabel.WITHIN_SCOPE, confidence=0.95, rationale="Covered by the BOQ.",

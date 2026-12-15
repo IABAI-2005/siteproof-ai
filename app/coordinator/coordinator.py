@@ -99,11 +99,13 @@ class CoordinatorService:
     def _needs_info(self, instruction: InstructionRecord, scope: ScopeAssessment, evidence: list[EvidenceItem]) -> bool:
         if self._low_confidence_critical_field(instruction, self.confidence_threshold):
             return True
-        if scope.confidence < self.confidence_threshold:
+        if self._missing_non_verbal_evidence(instruction, evidence):
             return True
-        if scope.scope_label in {ScopeLabel.AMBIGUOUS, ScopeLabel.INSUFFICIENT_INFO}:
-            return True
-        return self._missing_non_verbal_evidence(instruction, evidence)
+        # FR-009 & FR-011: complete site evidence with a genuine document conflict or low scope
+        # confidence escalates directly to UNDER_REVIEW rather than burning NEEDS_INFO rounds.
+        if scope.conflict_detected:
+            return False
+        return scope.scope_label in {ScopeLabel.AMBIGUOUS, ScopeLabel.INSUFFICIENT_INFO}
 
     @staticmethod
     def _prompts(instruction: InstructionRecord, evidence: list[EvidenceItem]) -> list[str]:
