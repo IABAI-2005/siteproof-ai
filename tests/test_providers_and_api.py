@@ -497,6 +497,49 @@ def test_default_app_startup_initializes_sqlite_and_seeds_project(tmp_path):
     app.state.repository.connection.close()
 
 
+def test_pm_action_route_forwards_return_reason_to_audit(tmp_path):
+    repository = Repository(connect(tmp_path / "pm_reason.db"))
+    try:
+        from app.api.main import ensure_seed_project
+
+        ensure_seed_project(repository, chroma_path=str(tmp_path / "chroma"))
+
+        class StubInstruction:
+            def extract(self, text, modality):
+                return InstructionRecord(
+                    work="Kerb", requested_quantity=15, installed_quantity=15,
+                    boq_quantity=10, location="Zone A", requester="Eng. A", form=InstructionForm.WRITTEN,
+                    field_confidences={f: 0.95 for f in ("work", "requested_quantity", "installed_quantity", "location", "requester", "form")},
+                )
+
+        class StubScope:
+            def assess(self, project_id, case_id, instruction):
+                return ScopeAssessment(
+                    scope_label=ScopeLabel.POSSIBLY_ADDITIONAL, confidence=0.9, rationale="Exceeds BOQ.",
+                    cited_clause_ids=["Clause-1.1"], cited_boq_ids=["BOQ-01"],
+                ), [
+                    EvidenceItem(evidence_id=eid, case_id=case_id, name=eid, source="test", status=EvidenceStatus.PRESENT)
+                    for eid in ("requester_identity", "installed_quantity", "photo", "written_instruction")
+                ]
+
+        service = CoordinatorService(repository, StubInstruction(), StubScope())
+        client = TestClient(create_app(service, repository=repository))
+        case_id = client.post("/api/cases", json={
+            "project_id": "seed-project-01", "actor_role": "SITE_ENGINEER", "modality": "TEXT", "raw_text": "kerb",
+        }).json()["case"]["case_id"]
+        client.post(f"/api/cases/{case_id}/qs-action", json={"actor_role": "QS", "action": "APPROVE_TO_PM"})
+
+        returned = client.post(f"/api/cases/{case_id}/pm-action", json={
+            "actor_role": "PM", "action": "RETURN_TO_QS", "reason": "Attach site sketch",
+        })
+        assert returned.status_code == 200
+        assert returned.json()["case"]["status"] == "UNDER_REVIEW"
+        detail = client.get(f"/api/cases/{case_id}").json()
+        assert detail["audit_events"][-1]["reason"] == "Attach site sketch"
+    finally:
+        repository.connection.close()
+
+
 def test_case_walkthrough_exports_sends_and_reopens_revised_draft():
     repository = Repository(connect(":memory:"))
     repository.save_project(Project(project_id="P-1", name="Test"))

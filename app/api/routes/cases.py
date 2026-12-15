@@ -28,6 +28,7 @@ class NeedsInfoSubmission(BaseModel):
 class ActionRequest(BaseModel):
     actor_role: UserRole
     action: str | None = None
+    reason: str | None = None
 
 
 class QSActionRequest(BaseModel):
@@ -175,7 +176,7 @@ def qs_action(case_id: str, body: QSActionRequest, request: Request):
 
 @router.post("/cases/{case_id}/pm-action")
 def pm_action(case_id: str, body: ActionRequest, request: Request):
-    return _call(_service(request).pm_review_action, case_id, body.actor_role, body.action)
+    return _call(_service(request).pm_review_action, case_id, body.actor_role, body.action, reason=body.reason)
 
 
 @router.get("/cases/{case_id}/export")
