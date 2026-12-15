@@ -11,7 +11,14 @@ class LLMClient(Protocol):
 
 def is_rate_limit_error(error: Exception) -> bool:
     text = str(error).lower()
-    return "429" in text or "rate limit" in text or "resource exhausted" in text
+    return (
+        "429" in text
+        or "rate limit" in text
+        or "resource exhausted" in text
+        or "resource_exhausted" in text
+        or "503" in text
+        or "unavailable" in text
+    )
 
 
 def with_retries(call, retries: int = 3, backoff_seconds: float = 0.5):

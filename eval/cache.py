@@ -18,7 +18,7 @@ class CachedLLMClient:
         provider: str,
         model: str,
         retries: int = 3,
-        backoff_seconds: float = 0.5,
+        backoff_seconds: float = 2.0,
     ):
         self.llm_client = llm_client
         self.cache_dir = Path(cache_dir)

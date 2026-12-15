@@ -8,6 +8,7 @@ venv/
 .pytest_cache/
 .pytest_tmp/
 .eval_cache/
+eval/results/
 *.egg-info/
 data/siteproof.db
 data/chroma/
