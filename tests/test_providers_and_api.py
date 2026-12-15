@@ -244,6 +244,98 @@ def test_cases_us1_bootstrap_seed_hook_and_case_endpoints(tmp_path):
         repository.connection.close()
 
 
+def test_transcribe_and_uploads_routes(tmp_path):
+    repository = Repository(connect(tmp_path / "uploads.db"))
+    try:
+        from app.api.main import ensure_seed_project
+
+        ensure_seed_project(repository, chroma_path=str(tmp_path / "chroma"))
+
+        class StubInstruction:
+            def extract(self, text, modality):
+                return InstructionRecord(
+                    work=text[:40], requested_quantity=15, installed_quantity=15,
+                    boq_quantity=10, location="Floor 1", requester="Eng. A", form=InstructionForm.WRITTEN,
+                    field_confidences={field: 0.95 for field in ("work", "requested_quantity", "installed_quantity", "boq_quantity", "location", "requester", "form")},
+                )
+
+        class StubScope:
+            def assess(self, project_id, case_id, instruction):
+                return ScopeAssessment(
+                    scope_label=ScopeLabel.POSSIBLY_ADDITIONAL, confidence=0.9, rationale="Exceeds BOQ.",
+                    cited_clause_ids=["Clause-1.1"], cited_boq_ids=["BOQ-01"],
+                ), [
+                    EvidenceItem(
+                        evidence_id=eid, case_id=case_id, name=eid, source="test",
+                        status=EvidenceStatus.MISSING if eid == "photo" else EvidenceStatus.PRESENT,
+                    )
+                    for eid in ("requester_identity", "installed_quantity", "photo", "written_instruction")
+                ]
+
+        class StubTranscriber:
+            def transcribe_with_metadata(self, audio_bytes, filename):
+                return {"transcript": f"heard {len(audio_bytes)} bytes", "detected_language": "ar"}
+
+        service = CoordinatorService(
+            repository, StubInstruction(), StubScope(),
+            transcriber=StubTranscriber(), evidence_dir=tmp_path / "evidence",
+        )
+        client = TestClient(create_app(service))
+
+        transcribed = client.post(
+            "/api/cases/transcribe",
+            files={"audio": ("site_note.wav", b"RIFF-audio", "audio/wav")},
+        )
+        assert transcribed.status_code == 200
+        assert transcribed.json() == {"transcript": "heard 10 bytes", "detected_language": "ar"}
+
+        bad_audio = client.post(
+            "/api/cases/transcribe",
+            files={"audio": ("bad.exe", b"nope", "application/octet-stream")},
+        )
+        assert bad_audio.status_code == 422
+
+        photo_intake = client.post(
+            "/api/cases",
+            data={
+                "project_id": "seed-project-01",
+                "actor_role": "SITE_ENGINEER",
+                "modality": "PHOTO_CAPTION",
+                "raw_text": "Caption for extra cable tray",
+            },
+            files={"photo": ("tray.jpg", b"\xff\xd8\xff\xe0jpg", "image/jpeg")},
+        )
+        assert photo_intake.status_code == 200, photo_intake.text
+        assert photo_intake.json()["case"]["status"] == "UNDER_REVIEW"
+        assert len(photo_intake.json()["case"]["attachment_paths"]) == 1
+
+        report_intake = client.post(
+            "/api/cases",
+            data={
+                "project_id": "seed-project-01",
+                "actor_role": "SITE_ENGINEER",
+                "modality": "SITE_REPORT",
+            },
+            files={"report": ("daily.txt", b"Daily report extra conduit", "text/plain")},
+        )
+        assert report_intake.status_code == 200, report_intake.text
+        report_case_id = report_intake.json()["case"]["case_id"]
+        assert report_intake.json()["case"]["status"] == "NEEDS_INFO"
+
+        resolved = client.post(
+            f"/api/cases/{report_case_id}/needs-info",
+            data={
+                "actor_role": "SITE_ENGINEER",
+                "structured_updates": "{}",
+            },
+            files={"photo": ("followup.png", b"\x89PNG\r\n\x1a\npng", "image/png")},
+        )
+        assert resolved.status_code == 200, resolved.text
+        assert resolved.json()["case"]["status"] == "UNDER_REVIEW"
+    finally:
+        repository.connection.close()
+
+
 def test_case_walkthrough_exports_sends_and_reopens_revised_draft():
     repository = Repository(connect(":memory:"))
     repository.save_project(Project(project_id="P-1", name="Test"))

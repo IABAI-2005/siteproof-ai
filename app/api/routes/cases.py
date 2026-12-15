@@ -1,7 +1,9 @@
 """Case lifecycle endpoints backed by the shared CoordinatorService."""
 
-from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict
+import json
+
+from fastapi import APIRouter, File, HTTPException, Request, Response, UploadFile
+from pydantic import BaseModel, ConfigDict, ValidationError
 from fastapi.encoders import jsonable_encoder
 
 from app.domain.enums import ClientOutcome, InputModality, UserRole
@@ -64,11 +66,77 @@ def _call(callable_, *args, **kwargs):
         raise HTTPException(status_code=422, detail=str(error)) from error
 
 
+async def _read_optional_upload(upload) -> tuple[bytes | None, str | None]:
+    if upload is None or not hasattr(upload, "read"):
+        return None, None
+    return await upload.read(), getattr(upload, "filename", None)
+
+
+async def _parse_case_submission(request: Request) -> tuple[CaseSubmission, dict]:
+    content_type = request.headers.get("content-type", "")
+    if content_type.startswith("multipart/form-data"):
+        form = await request.form()
+        payload = {
+            "project_id": form.get("project_id"),
+            "actor_role": form.get("actor_role"),
+            "modality": form.get("modality"),
+            "raw_text": form.get("raw_text"),
+            "transcript_text": form.get("transcript_text"),
+        }
+        photo_bytes, photo_filename = await _read_optional_upload(form.get("photo"))
+        report_bytes, report_filename = await _read_optional_upload(form.get("report"))
+        attachments = {
+            "photo_bytes": photo_bytes,
+            "photo_filename": photo_filename,
+            "report_bytes": report_bytes,
+            "report_filename": report_filename,
+        }
+    else:
+        payload = await request.json()
+        attachments = {}
+    try:
+        return CaseSubmission.model_validate(payload), attachments
+    except ValidationError as error:
+        raise HTTPException(status_code=422, detail=error.errors()) from error
+
+
+async def _parse_needs_info_submission(request: Request) -> tuple[NeedsInfoSubmission, dict]:
+    content_type = request.headers.get("content-type", "")
+    if content_type.startswith("multipart/form-data"):
+        form = await request.form()
+        raw_updates = form.get("structured_updates") or "{}"
+        try:
+            updates = json.loads(str(raw_updates)) if isinstance(raw_updates, str) else {}
+        except json.JSONDecodeError as error:
+            raise HTTPException(status_code=422, detail="structured_updates must be valid JSON") from error
+        payload = {
+            "actor_role": form.get("actor_role"),
+            "structured_updates": updates,
+            "additional_text": form.get("additional_text"),
+        }
+        photo_bytes, photo_filename = await _read_optional_upload(form.get("photo"))
+        attachments = {"photo_bytes": photo_bytes, "photo_filename": photo_filename}
+    else:
+        payload = await request.json()
+        attachments = {}
+    try:
+        return NeedsInfoSubmission.model_validate(payload), attachments
+    except ValidationError as error:
+        raise HTTPException(status_code=422, detail=error.errors()) from error
+
+
+@router.post("/cases/transcribe")
+async def transcribe_case_voice(request: Request, audio: UploadFile = File(...)):
+    audio_bytes = await audio.read()
+    return _call(_service(request).transcribe_voice, audio_bytes, audio.filename or "audio.wav")
+
+
 @router.post("/cases")
-def submit_case(body: CaseSubmission, request: Request):
+async def submit_case(request: Request):
+    body, attachments = await _parse_case_submission(request)
     return _call(
         _service(request).submit_instruction, body.project_id, body.actor_role, body.modality,
-        raw_text=body.raw_text, transcript_text=body.transcript_text,
+        raw_text=body.raw_text, transcript_text=body.transcript_text, **attachments,
     )
 
 
@@ -83,10 +151,11 @@ def get_case(case_id: str, request: Request):
 
 
 @router.post("/cases/{case_id}/needs-info")
-def submit_needs_info(case_id: str, body: NeedsInfoSubmission, request: Request):
+async def submit_needs_info(case_id: str, request: Request):
+    body, attachments = await _parse_needs_info_submission(request)
     return _call(
         _service(request).submit_needs_info, case_id, body.actor_role, body.structured_updates,
-        additional_text=body.additional_text,
+        additional_text=body.additional_text, **attachments,
     )
 
 
