@@ -29,6 +29,40 @@ def test_rate_limit_retry():
     assert calls["count"] == 3
 
 
+def test_llm_factory_dispatches_configured_provider_and_rejects_unknown(monkeypatch):
+    import pytest
+    from app.providers import llm_factory
+
+    captured = {}
+
+    class StubGemini:
+        def __init__(self, api_key, model):
+            captured["gemini"] = (api_key, model)
+
+    class StubOpenAI:
+        def __init__(self, api_key, model, base_url):
+            captured["openai"] = (api_key, model, base_url)
+
+    monkeypatch.setattr(llm_factory, "GeminiClient", StubGemini)
+    monkeypatch.setattr(llm_factory, "OpenAIClient", StubOpenAI)
+
+    gemini_client = llm_factory.create_llm_client(Settings(
+        llm_provider="gemini", llm_model="configured-a", llm_api_key="test-key-1",
+    ))
+    assert isinstance(gemini_client, StubGemini)
+    assert captured["gemini"] == ("test-key-1", "configured-a")
+
+    openai_client = llm_factory.create_llm_client(Settings(
+        llm_provider="OPENAI", llm_model="configured-b", llm_api_key="test-key-2",
+        openai_base_url="http://localhost:8000/v1",
+    ))
+    assert isinstance(openai_client, StubOpenAI)
+    assert captured["openai"] == ("test-key-2", "configured-b", "http://localhost:8000/v1")
+
+    with pytest.raises(ValueError, match="Unsupported LLM provider"):
+        llm_factory.create_llm_client(Settings(llm_provider="unknown-provider"))
+
+
 def test_case_walkthrough_exports_sends_and_reopens_revised_draft():
     repository = Repository(connect(":memory:"))
     repository.save_project(Project(project_id="P-1", name="Test"))
