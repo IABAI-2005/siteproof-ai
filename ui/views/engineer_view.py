@@ -22,6 +22,7 @@ from ui.theme import (
     case_header_html,
     empty_state_html,
     mono_span,
+    render_ai_mode_notice,
     render_feedback_banner,
     render_field_helper,
     set_feedback,
@@ -539,6 +540,7 @@ def render_engineer_view(
         case_header_html(case_record, project_name, lang, changed=changed),
         unsafe_allow_html=True,
     )
+    render_ai_mode_notice(case_record, lang)
     if engineer_can_respond(case_record):
         _render_needs_info_form(api_client, case_detail, lang)
     else:

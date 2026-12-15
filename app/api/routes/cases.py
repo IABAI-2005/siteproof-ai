@@ -156,7 +156,18 @@ async def _parse_needs_info_submission(request: Request) -> tuple[NeedsInfoSubmi
 @router.post("/cases/transcribe")
 async def transcribe_case_voice(request: Request, audio: UploadFile = File(...)):
     audio_bytes = await audio.read()
-    return await run_in_threadpool(_call, _service(request).transcribe_voice, audio_bytes, audio.filename or "audio.wav")
+    try:
+        return await run_in_threadpool(
+            _call, _service(request).transcribe_voice, audio_bytes, audio.filename or "audio.wav",
+        )
+    except (ImportError, RuntimeError) as error:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Voice transcription is not available in this deployment. "
+                "Paste the transcript into the transcript box and submit the voice case."
+            ),
+        ) from error
 
 
 @router.post("/cases")

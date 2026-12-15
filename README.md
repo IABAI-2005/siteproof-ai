@@ -43,6 +43,19 @@ All runtime settings are loaded by `app.config.Settings` from `.env` (template i
 
 To switch providers, change `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` (and optionally `OPENAI_BASE_URL`) in `.env`.
 
+### Provider outage behavior (offline demo mode)
+
+The normal path always calls the configured provider first. If that provider rejects a request (quota/429, 503, network failure, or a missing SDK), the Coordinator degrades to a deterministic offline engine instead of failing intake:
+
+- Extraction records only facts explicitly present in the submitted text; missing facts stay empty and route to `NEEDS_INFO`.
+- Scope assessment matches only indexed contract and BOQ IDs, so citations can never be hallucinated.
+- The case is stored with `ai_mode: "offline"`, the API response carries it, and the UI shows an offline-mode chip and notice on the case header plus the timeline rationale.
+- Provider errors that are not availability failures (bad input, programming errors) still surface unchanged.
+- Hard quota exhaustion (for example a daily free-tier limit with a multi-hour retry hint) is not retried; the second and later cases skip the dead provider for five minutes and answer immediately from the offline engine.
+- If `LLM_API_KEY` is empty or still the `.env.example` placeholder, the app starts directly in offline demo mode instead of refusing requests.
+
+PDF/XLSX ingestion (`pymupdf`, `openpyxl`) and voice transcription (`faster-whisper`) stay optional. When they are not installed, the API returns `422` with an actionable message (for example, paste the transcript manually) instead of a raw server error. Install them with `python -m pip install -e ".[documents,voice]"`.
+
 ## Running the Application
 
 Start the FastAPI backend:

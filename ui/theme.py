@@ -109,6 +109,10 @@ def case_header_html(
     project_lbl = html.escape(t("case_header_project", lang))
     flow_lbl = html.escape(t("case_header_flow", lang))
     pill_html = status_pill_html(status, lang, changed=changed)
+    offline_chip = (
+        f'<span class="sp-round-chip">{html.escape(t("offline_mode_chip", lang))}</span>'
+        if str(case_record.get("ai_mode", "live")) == "offline" else ""
+    )
 
     return (
         f'<div class="sp-case-header sp-enter">'
@@ -118,6 +122,7 @@ def case_header_html(
         f'<h3 class="sp-case-title">{mono_span(case_id)}</h3>'
         f"</div>"
         f'<div class="sp-case-meta-group">'
+        f"{offline_chip}"
         f'<span class="sp-round-chip">{round_label}: <span class="sp-num" dir="ltr">{auto_round}/3</span></span>'
         f"{pill_html}"
         f"</div>"
@@ -178,6 +183,15 @@ def render_field_helper(text: str) -> None:
     import streamlit as st
 
     st.markdown(f'<p class="sp-helper">{html.escape(text)}</p>', unsafe_allow_html=True)
+
+
+def render_ai_mode_notice(case_record: dict[str, Any] | None, lang: str = "en") -> None:
+    """Explain when a case was assessed by the deterministic offline engine."""
+    import streamlit as st
+
+    if not case_record or str(case_record.get("ai_mode", "live")) != "offline":
+        return
+    st.info(t("offline_mode_notice", lang))
 
 
 def track_status_change(case_id: str, current_status: str) -> bool:

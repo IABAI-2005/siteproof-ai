@@ -17,6 +17,7 @@ from ui.theme import (
     confidence_bar_html,
     empty_state_html,
     mono_span,
+    render_ai_mode_notice,
     render_feedback_banner,
     render_field_helper,
     set_feedback,
@@ -95,6 +96,7 @@ def _render_under_review_controls(
         case_header_html(case_record, project_name, lang, changed=changed),
         unsafe_allow_html=True,
     )
+    render_ai_mode_notice(case_record, lang)
 
     if case_record.get("max_rounds_reached"):
         st.error(t("qs_max_rounds_banner", lang))
@@ -273,6 +275,7 @@ def _render_client_tracking_controls(
         case_header_html(case_record, project_name, lang, changed=changed),
         unsafe_allow_html=True,
     )
+    render_ai_mode_notice(case_record, lang)
 
     if status == "SUBMITTED":
         if st.button(t("pm_mark_sent_btn", lang), key=f"{actor_role}_mark_sent_{case_id}", type="primary"):

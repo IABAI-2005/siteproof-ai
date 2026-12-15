@@ -89,10 +89,23 @@ def ensure_seed_project(
     return project
 
 
+class _UnconfiguredLLM:
+    """Availability stub so a missing API key still yields a working offline workspace."""
+
+    _MESSAGE = "LLM provider is not configured; running in offline demo mode."
+
+    def generate_structured(self, prompt, schema):
+        raise RuntimeError(self._MESSAGE)
+
+    def generate_text(self, prompt):
+        raise RuntimeError(self._MESSAGE)
+
+
 def _try_build_default_coordinator(repository: Repository, settings: Settings) -> CoordinatorService | None:
     if not settings.llm_api_key or settings.llm_api_key == "your_key_here":
-        return None
-    llm_client = create_llm_client(settings)
+        llm_client = _UnconfiguredLLM()
+    else:
+        llm_client = create_llm_client(settings)
     return CoordinatorService(
         repository=repository,
         instruction_agent=InstructionAgent(llm_client),

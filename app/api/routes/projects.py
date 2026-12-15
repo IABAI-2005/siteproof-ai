@@ -95,6 +95,11 @@ async def create_project(
         )
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    except (ImportError, RuntimeError) as error:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Document parsing is unavailable in this deployment: {error}",
+        ) from error
 
     counts = index_project(
         project, clauses, boq_items, repository,

@@ -66,6 +66,7 @@ class CaseRecord(DomainModel):
     modality: InputModality = InputModality.TEXT
     attachment_paths: list[str] = Field(default_factory=list)
     needs_info_prompts: list[str] = Field(default_factory=list)
+    ai_mode: str = "live"
     client_sent_at: datetime | None = None
     client_outcome: ClientOutcome | None = None
     closure_reason: ClosureReason | None = None

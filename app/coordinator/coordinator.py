@@ -5,12 +5,15 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 import tempfile
+import time
 from uuid import uuid4
 
+from app.agents.fallback import deterministic_assess, deterministic_extract
 from app.agents.variation_agent import VariationAgent
 from app.domain.enums import CaseStatus, ClientOutcome, ClosureReason, EvidenceStatus, InputModality, InstructionForm, ScopeLabel, UserRole
 from app.domain.models import AgentMessage, AuditEvent, CaseRecord, EvidenceItem, InstructionRecord, ScopeAssessment
 from app.ingestion.report_parser import extract_report_text
+from app.providers.llm_base import is_provider_unavailable
 
 
 class CitationValidationError(ValueError):
@@ -25,6 +28,7 @@ class CoordinatorService:
     ALLOWED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".webm", ".mp4"}
     ALLOWED_PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
     ALLOWED_EVIDENCE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".pdf", ".txt", ".csv", ".xlsx", ".docx"}
+    PROVIDER_COOLDOWN_SECONDS = 300
 
     def __init__(
         self,
@@ -48,6 +52,7 @@ class CoordinatorService:
         self._qs_sendback_cases: set[str] = set()
         self._exports: dict[tuple[str, int], dict[str, bytes | str]] = {}
         self._supplied_evidence: dict[str, dict[str, str]] = {}
+        self._provider_cooldown_until = 0.0
 
     def transcribe_voice(self, audio_bytes: bytes, filename: str = "audio.wav") -> dict[str, str]:
         if not audio_bytes:
@@ -196,6 +201,59 @@ class CoordinatorService:
             for item in evidence
         )
 
+    def _provider_in_cooldown(self) -> bool:
+        return time.monotonic() < self._provider_cooldown_until
+
+    def _engage_provider_cooldown(self) -> None:
+        self._provider_cooldown_until = time.monotonic() + self.PROVIDER_COOLDOWN_SECONDS
+
+    def _provider_recovered(self) -> None:
+        self._provider_cooldown_until = 0.0
+
+    def _extract_instruction(self, text: str, modality: InputModality) -> tuple[InstructionRecord, str]:
+        """Run the configured extraction agent, degrading to deterministic extraction.
+
+        Only provider outages fall back; malformed inputs and programming errors still raise.
+        The returned mode is ``"offline"`` when the deterministic fallback was used so the
+        UI and audit trail can label the case as a demo/offline assessment.
+        """
+        if self._provider_in_cooldown():
+            return deterministic_extract(text, modality), "offline"
+        try:
+            instruction = self.instruction_agent.extract(text, modality)
+            self._provider_recovered()
+            return instruction, "live"
+        except Exception as error:
+            if not is_provider_unavailable(error):
+                raise
+            self._engage_provider_cooldown()
+            return deterministic_extract(text, modality), "offline"
+
+    def _assess_scope(
+        self,
+        project_id: str,
+        case_id: str,
+        instruction: InstructionRecord,
+    ) -> tuple[ScopeAssessment, list[EvidenceItem], str]:
+        """Run the configured scope agent, degrading to retrieval-only assessment on outage."""
+        if self._provider_in_cooldown():
+            scope, evidence = deterministic_assess(self.repository, project_id, case_id, instruction)
+            return scope, evidence, "offline"
+        try:
+            scope, evidence = self.scope_agent.assess(project_id, case_id, instruction)
+            self._provider_recovered()
+            return scope, evidence, "live"
+        except Exception as error:
+            if not is_provider_unavailable(error):
+                raise
+            self._engage_provider_cooldown()
+            scope, evidence = deterministic_assess(self.repository, project_id, case_id, instruction)
+            return scope, evidence, "offline"
+
+    @staticmethod
+    def _combine_modes(*modes: str) -> str:
+        return "offline" if any(mode == "offline" for mode in modes) else "live"
+
     def _needs_info(self, instruction: InstructionRecord, scope: ScopeAssessment, evidence: list[EvidenceItem]) -> bool:
         if self._low_confidence_critical_field(instruction, self.confidence_threshold):
             return True
@@ -313,20 +371,21 @@ class CoordinatorService:
             self._blocked(case_id, actor_role, "submit_instruction", "Instruction text is required")
             raise ValueError("Instruction text is required")
 
-        instruction = self.instruction_agent.extract(text, modality)
-        scope, evidence = self.scope_agent.assess(project_id, case_id, instruction)
+        instruction, extract_mode = self._extract_instruction(text, modality)
+        scope, evidence, assess_mode = self._assess_scope(project_id, case_id, instruction)
+        ai_mode = self._combine_modes(extract_mode, assess_mode)
         evidence = self._apply_photo_evidence(evidence, photo_path)
         self._validate_citations(project_id, case_id, actor_role, scope)
         status = CaseStatus.NEEDS_INFO if self._needs_info(instruction, scope, evidence) else CaseStatus.UNDER_REVIEW
         case = CaseRecord(
             case_id=case_id, project_id=project_id, status=status,
             raw_input_text=text, transcript_text=transcript_text, modality=modality,
-            attachment_paths=attachments,
+            attachment_paths=attachments, ai_mode=ai_mode,
             needs_info_prompts=self._prompts(instruction, evidence, self.confidence_threshold) if status is CaseStatus.NEEDS_INFO else [],
         )
         draft = self.variation_agent.generate(case_id, instruction, scope, evidence) if status is CaseStatus.UNDER_REVIEW else None
         self._persist_state(case, instruction, scope, evidence, draft)
-        self._record_agent_message(case, "instruction_assessed", {"scope_label": scope.scope_label.value})
+        self._record_agent_message(case, "instruction_assessed", {"scope_label": scope.scope_label.value, "ai_mode": ai_mode})
         self._save_audit(case_id, actor_role, "submit_instruction", to_status=status)
         return self._detail(case_id)
 
@@ -376,8 +435,14 @@ class CoordinatorService:
                 supplied[ev_id] = f"Confirmed: {cleaned_note}"
 
         instruction = state["instruction"]
+        extract_mode = "live"
         if additional_text and additional_text.strip():
-            instruction = self.instruction_agent.extract(additional_text, case.modality)
+            # Re-extract from the original instruction plus the follow-up. Extracting the
+            # follow-up alone would discard fields the first pass already resolved.
+            combined_text = "\n".join(
+                part for part in (case.raw_input_text, additional_text.strip()) if part
+            )
+            instruction, extract_mode = self._extract_instruction(combined_text, case.modality)
         if structured_updates:
             allowed = set(InstructionRecord.model_fields)
             updates = {key: value for key, value in structured_updates.items() if key in allowed}
@@ -393,7 +458,8 @@ class CoordinatorService:
             instruction = instruction.model_copy(update=updates)
 
         self._supplied_evidence[case_id] = supplied
-        scope, evidence = self.scope_agent.assess(case.project_id, case_id, instruction)
+        scope, evidence, assess_mode = self._assess_scope(case.project_id, case_id, instruction)
+        ai_mode = self._combine_modes(extract_mode, assess_mode)
         evidence = self._apply_photo_evidence(evidence, photo_path)
         evidence = self._apply_supplied_evidence(evidence, supplied)
         self._validate_citations(case.project_id, case_id, actor_role, scope)
@@ -403,13 +469,13 @@ class CoordinatorService:
         status = CaseStatus.UNDER_REVIEW if max_rounds or not self._needs_info(instruction, scope, evidence) else CaseStatus.NEEDS_INFO
         updated_case = case.model_copy(update={
             "status": status, "auto_round_count": min(round_count, 3), "max_rounds_reached": max_rounds,
-            "attachment_paths": attachments,
+            "attachment_paths": attachments, "ai_mode": ai_mode,
             "needs_info_prompts": self._prompts(instruction, evidence, self.confidence_threshold) if status is CaseStatus.NEEDS_INFO else [],
             "updated_at": self._now(),
         })
         draft = self.variation_agent.generate(case_id, instruction, scope, evidence) if status is CaseStatus.UNDER_REVIEW else state.get("draft")
         self._persist_state(updated_case, instruction, scope, evidence, draft)
-        self._record_agent_message(updated_case, "needs_info_assessed", {"round": round_count})
+        self._record_agent_message(updated_case, "needs_info_assessed", {"round": round_count, "ai_mode": ai_mode})
         self._save_audit(case_id, actor_role, "submit_needs_info", from_status=case.status, to_status=status)
         return self._detail(case_id)
 

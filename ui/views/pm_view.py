@@ -9,6 +9,7 @@ from ui.i18n import outcome_label, t
 from ui.theme import (
     case_header_html,
     empty_state_html,
+    render_ai_mode_notice,
     render_feedback_banner,
     render_field_helper,
     set_feedback,
@@ -66,6 +67,7 @@ def _render_exports_and_client_controls(
         case_header_html(case_record, project_name, lang, changed=changed),
         unsafe_allow_html=True,
     )
+    render_ai_mode_notice(case_record, lang)
 
     if can_download_exports(case_record) and case_detail.get("draft"):
         with st.container(border=True):
@@ -169,6 +171,7 @@ def render_pm_view(
                 case_header_html(case_record, project_name, lang, changed=changed),
                 unsafe_allow_html=True,
             )
+            render_ai_mode_notice(case_record, lang)
             col_ret, col_approve = st.columns(2, vertical_alignment="bottom")
             with col_ret:
                 return_reason = st.text_input(t("pm_return_reason_label", lang), key=f"pm_ret_reason_{case_id}")

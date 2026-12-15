@@ -12,3 +12,4 @@ eval/results/
 *.egg-info/
 data/siteproof.db
 data/chroma/
+debug.log
