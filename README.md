@@ -1,0 +1,81 @@
+# SiteProof AI
+
+Decision-support workflow for construction site instructions, contract/BOQ scope checks, sequential QS -> PM variation approval, Markdown/PDF (`reportlab`) export, reflex reminders, and cached evaluation.
+
+> **Decision-support only:** generated drafts explicitly state no legal interpretation and no monetary approval.
+
+## Prerequisites & Setup
+
+- Python `>=3.11` (see `pyproject.toml`)
+- Core dependencies: `fastapi`, `pydantic`, `pydantic-settings`, `reportlab`, `streamlit`, `uvicorn`
+- Optional provider/ingestion adapters (loaded lazily when used): `google-genai`, `openai`, `faster-whisper`, `sentence-transformers`, `chromadb`, `pymupdf` (`fitz`), `pdfplumber`, `openpyxl`
+
+```powershell
+python -m pip install -e .
+Copy-Item .env.example .env
+```
+
+## Configuration & Provider Switching (`.env`)
+
+All runtime settings are loaded by `app.config.Settings` from `.env` (template in `.env.example`):
+
+| Variable | Default (`.env.example`) | Purpose |
+| --- | --- | --- |
+| `LLM_PROVIDER` | `gemini` | `gemini` or `openai` (swappable without changing agent code) |
+| `LLM_MODEL` | see `.env.example` | Provider model identifier |
+| `LLM_API_KEY` | `your_key_here` | Provider API key |
+| `OPENAI_BASE_URL` | *(empty)* | Optional base URL for OpenAI-compatible endpoints |
+| `WHISPER_MODEL_SIZE` | `small` | Local `faster-whisper` model size |
+| `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | Local `sentence-transformers` model name |
+| `CONFIDENCE_THRESHOLD` | `0.75` | Escalation threshold (tuned on `data/dev_set/` only) |
+| `NEEDS_INFO_REMINDER_DAYS` | `2` | Days before `NEEDS_INFO` reminders fire |
+| `AWAITING_CLIENT_REMINDER_DAYS` | `5` | Days post `Mark Sent to Client` before client reminders fire |
+| `DATABASE_PATH` | `./data/siteproof.db` | SQLite database path |
+| `CHROMA_PATH` | `./data/chroma` | Optional local ChromaDB directory |
+
+To switch providers, change `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` (and optionally `OPENAI_BASE_URL`) in `.env`.
+
+## Running the Application
+
+Start the FastAPI backend:
+
+```powershell
+uvicorn app.api.main:app --reload
+```
+
+Start the passwordless 3-role Streamlit UI (points to `SITEPROOF_API_URL`, default `http://127.0.0.1:8000`):
+
+```powershell
+streamlit run ui/streamlit_app.py
+```
+
+### API Surface (`app/api/routes/`)
+
+- **Projects (`projects.py`)**: `GET /api/projects`, `POST /api/projects` (multipart Contract PDF + BOQ CSV/XLSX + optional `column_mapping` JSON), `GET /api/projects/{project_id}/documents`
+- **Cases (`cases.py`)**: `POST /api/cases/transcribe`, `POST /api/cases`, `GET /api/cases`, `GET /api/cases/{case_id}`, `POST /api/cases/{case_id}/needs-info`, `POST /api/cases/{case_id}/qs-action`, `POST /api/cases/{case_id}/pm-action`, `GET /api/cases/{case_id}/export?format=md|pdf`, `POST /api/cases/{case_id}/mark-sent`, `POST /api/cases/{case_id}/client-response`
+- **Reminders (`reminders.py`)**: `POST /api/reminders/check`, `GET /api/reminders`
+
+Error responses map `PermissionError` to HTTP `403` and `CitationValidationError`/`ValueError` to HTTP `422`.
+
+## Running Tests (Offline, Zero Live API Calls)
+
+```powershell
+python -m pytest -q --basetemp="$env:TEMP\pytest-run"
+```
+
+## Evaluation Harness (`eval/run_eval.py`)
+
+`eval/run_eval.py` executes the exact same `CoordinatorService.submit_instruction` and `submit_needs_info` path as the API/UI alongside `eval/baselines.py`, caching every LLM response under `.eval_cache/` via `eval/cache.py`.
+
+```powershell
+# Dev-only threshold sweep (data/dev_set/, excluded from test metrics)
+python -m eval.run_eval --split dev --sweep-thresholds 0.65 0.75 0.85
+
+# Full 4-way test benchmark (data/test_set/)
+python -m eval.run_eval --split test
+
+# Offline replay against a warm cache (fails loudly with OfflineCacheMissError on any cache miss)
+python -m eval.run_eval --split test --offline --cache-dir .eval_cache --output-dir eval/results
+```
+
+Outputs are written to `<output-dir>/<split>/cases/<case_id>.json` and `<output-dir>/<split>/summary.json` (or `threshold_<value>/` subdirectories plus top-level `dev/summary.json` for sweeps). Passing `--sweep-thresholds` with `--split test` raises `ValueError` to prevent dev/test leakage.

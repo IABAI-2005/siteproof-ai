@@ -174,7 +174,7 @@ description: "Task list for SiteProof AI implementation organized by user story 
 **Purpose**: Verify full cross-track integration, end-to-end invariants, documentation, and `quickstart.md` validation.
 
 - [X] T050 [Track 7 — Mohamed Wagde] Write end-to-end FastAPI `TestClient` + `CoordinatorService` integration suite (`tests/test_integration_e2e.py`) testing: full 7-state walkthrough, 3-round escalation cap, QS send-back non-counting, verbal-instruction warning non-blocking, hallucinated citation blocking, unauthorized role `403`, `Revised` draft versioning, `+N days` reminders, and eval cache/baselines dry-run (depends on T034, T035, T038, T042; verify: `pytest tests/test_integration_e2e.py`)
-- [ ] T051 [P] [Track 2 — Ismail Ahmed] Write repository setup, `.env` Gemini/OpenAI switching, FastAPI/Streamlit run commands, and evaluation instructions in `README.md` (depends on T043, T048; verify: follow setup steps from clean shell)
+- [X] T051 [P] [Track 2 — Ismail Ahmed] Write repository setup, `.env` Gemini/OpenAI switching, FastAPI/Streamlit run commands, and evaluation instructions in `README.md` (depends on T043, T048; verify: follow setup steps from clean shell)
 - [ ] T052 [Track 7 — Mohamed Wagde] Execute full `pytest tests/` suite and end-to-end `specs/001-core-case-lifecycle/quickstart.md` walkthrough across all roles and record pass status (depends on T048–T051; verify: `pytest tests/` exits 0 with all checks green)
 
 ---
