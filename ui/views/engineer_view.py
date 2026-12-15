@@ -126,6 +126,8 @@ def _handle_intake_success(res: dict[str, Any], lang: str) -> None:
     case_id = case_record["case_id"]
     status = case_record["status"]
     st.session_state["eng_selected_case_id"] = case_id
+    st.session_state[f"eng_selected_case_id_{lang}"] = case_id
+    st.session_state.pop("eng_selected_case_id_ar" if lang == "en" else "eng_selected_case_id_en", None)
     if status == "UNDER_REVIEW":
         set_feedback(
             "success",
