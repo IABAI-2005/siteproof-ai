@@ -631,7 +631,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
 
 
 def normalize_lang(lang: str | None) -> str:
-    return "ar" if str(lang or "").strip().lower() == "ar" else "en"
+    cleaned = str(lang or "").strip().lower()
+    return "ar" if cleaned in {"ar", "العربية"} else "en"
 
 
 def is_rtl(lang: str | None) -> bool:

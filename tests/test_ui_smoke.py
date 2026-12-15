@@ -287,6 +287,11 @@ def test_streamlit_apptest_bilingual_toggle_switches_to_arabic_rtl():
     assert 'dir="ltr"' in rendered_md
     assert "seed-project-01" in rendered_md
 
+    # Toggling back from Arabic to English must preserve the active Site Engineer role
+    at.sidebar.segmented_control(key="ui_language").set_value("en").run()
+    assert not at.exception
+    assert any("Site Engineer workspace" in md.value for md in at.markdown)
+
     ar_css = build_stylesheet("ar")
     assert "direction: rtl;" in ar_css
     assert "transform-origin: right center;" in ar_css

@@ -282,8 +282,9 @@ def render_app(api_client: SiteProofAPIClient | None = None) -> None:
         role_codes,
         format_func=lambda code: role_label(code, lang),
         key="active_role_switcher",
-        bind="query-params",
     )
+    if active_role not in set(role_codes):
+        active_role = "SITE_ENGINEER"
     with st.sidebar:
         render_field_helper(t("role_helper", lang))
 
@@ -300,7 +301,6 @@ def render_app(api_client: SiteProofAPIClient | None = None) -> None:
         project_ids,
         format_func=lambda pid: f"{project_map[pid]['name']} ({pid})",
         key="selected_project_id",
-        bind="query-params",
     )
     with st.sidebar:
         render_field_helper(t("project_helper", lang))
@@ -309,12 +309,12 @@ def render_app(api_client: SiteProofAPIClient | None = None) -> None:
     _render_notifications_sidebar(client, selected_project_id, lang)
 
     selected_project_name = str(project_map[selected_project_id].get("name", selected_project_id))
-    if active_role == "SITE_ENGINEER":
-        render_engineer_view(client, selected_project_id, lang=lang, project_name=selected_project_name)
-    elif active_role == "QS":
+    if active_role == "QS":
         render_qs_view(client, selected_project_id, lang=lang, project_name=selected_project_name)
-    else:
+    elif active_role == "PM":
         render_pm_view(client, selected_project_id, lang=lang, project_name=selected_project_name)
+    else:
+        render_engineer_view(client, selected_project_id, lang=lang, project_name=selected_project_name)
 
 
 if __name__ == "__main__":

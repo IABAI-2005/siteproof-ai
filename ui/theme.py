@@ -304,13 +304,10 @@ def build_stylesheet(lang: str = "en") -> str:
             justify-content: flex-start;
             width: 100%;
         }
-        [data-testid="stSidebar"] [data-baseweb="select"] {
-            direction: ltr;
-            text-align: left;
-        }
-        [data-testid="stSidebar"] [data-baseweb="select"] div {
-            direction: ltr;
-            text-align: left;
+        [data-testid="stSidebar"] [data-baseweb="select"],
+        [data-testid="stSidebar"] [data-baseweb="select"] * {
+            direction: ltr !important;
+            text-align: left !important;
             unicode-bidi: plaintext;
         }
         [data-testid="stSidebar"] .stRadio label,
