@@ -255,17 +255,60 @@ def test_streamlit_apptest_renders_all_three_roles_and_reminder_trigger():
     at = AppTest.from_function(_run_app_for_test)
     at.run()
     assert not at.exception
-    assert any("Site Engineer Workspace" in header.value for header in at.header)
+    assert any("Site Engineer workspace" in md.value for md in at.markdown)
 
     # Switch to QS role
-    at.sidebar.radio(key="active_role_switcher").set_value("Quantity Surveyor (QS)").run()
+    at.sidebar.radio(key="active_role_switcher").set_value("QS").run()
     assert not at.exception
-    assert any("Quantity Surveyor (QS)" in header.value for header in at.header)
+    assert any("Quantity Surveyor (QS) workspace" in md.value for md in at.markdown)
 
     # Switch to PM role and click Simulate +N days / Check Reminders
-    at.sidebar.radio(key="active_role_switcher").set_value("Project Manager (PM)").run()
+    at.sidebar.radio(key="active_role_switcher").set_value("PM").run()
     assert not at.exception
-    assert any("Project Manager (PM)" in header.value for header in at.header)
+    assert any("Project Manager (PM) workspace" in md.value for md in at.markdown)
 
     at.sidebar.button(key="check_reminders_btn").click().run()
     assert not at.exception
+
+
+def test_streamlit_apptest_bilingual_toggle_switches_to_arabic_rtl():
+    from streamlit.testing.v1 import AppTest
+    from ui.theme import build_stylesheet
+
+    at = AppTest.from_function(_run_app_for_test)
+    at.run()
+    assert not at.exception
+
+    at.sidebar.segmented_control(key="ui_language").set_value("ar").run()
+    assert not at.exception
+    rendered_md = "\n".join(md.value for md in at.markdown)
+    assert "مساحة عمل مهندس الموقع" in rendered_md
+    assert "direction: rtl;" in rendered_md
+    assert 'dir="ltr"' in rendered_md
+    assert "seed-project-01" in rendered_md
+
+    ar_css = build_stylesheet("ar")
+    assert "direction: rtl;" in ar_css
+    assert "transform-origin: right center;" in ar_css
+
+
+def test_theme_status_pills_confidence_bars_and_no_looping_animations():
+    from ui.theme import build_stylesheet, confidence_bar_html, status_pill_html
+
+    for status_code in ("NEEDS_INFO", "UNDER_REVIEW", "PM_APPROVAL", "AWAITING_CLIENT", "CLOSED"):
+        pill_en = status_pill_html(status_code, "en")
+        pill_ar = status_pill_html(status_code, "ar", changed=True)
+        assert f"sp-pill--{status_code}" in pill_en
+        assert "sp-pill--changed" in pill_ar
+        assert status_code in pill_en and status_code in pill_ar
+
+    bar_en = confidence_bar_html(0.91, "Scope confidence", "en")
+    assert "91%" in bar_en
+    assert "0.91" not in bar_en
+    bar_ar = confidence_bar_html(0.42, "ثقة النطاق", "ar")
+    assert "42%" in bar_ar
+    assert "0.42" not in bar_ar
+
+    for lang in ("en", "ar"):
+        css = build_stylesheet(lang)
+        assert "infinite" not in css.lower()

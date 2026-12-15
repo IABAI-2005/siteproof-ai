@@ -2,9 +2,26 @@
 
 from __future__ import annotations
 
+import html
 from typing import Any
 
 from ui.components.case_timeline import render_case_timeline
+from ui.i18n import (
+    outcome_label,
+    scope_label_text,
+    t,
+)
+from ui.theme import (
+    case_header_html,
+    confidence_bar_html,
+    empty_state_html,
+    mono_span,
+    render_feedback_banner,
+    render_field_helper,
+    set_feedback,
+    track_status_change,
+    workspace_header_html,
+)
 
 SCOPE_OPTIONS = ("Within scope", "Possibly additional", "Ambiguous", "Insufficient information")
 CLIENT_OUTCOMES = ("Accepted", "Rejected", "Revised")
@@ -59,7 +76,12 @@ def build_qs_approve_payload(
     return payload
 
 
-def _render_under_review_controls(api_client, case_detail: dict[str, Any]) -> None:
+def _render_under_review_controls(
+    api_client,
+    case_detail: dict[str, Any],
+    lang: str,
+    project_name: str,
+) -> None:
     import streamlit as st
 
     case_record = case_detail["case"]
@@ -67,106 +89,237 @@ def _render_under_review_controls(api_client, case_detail: dict[str, Any]) -> No
     scope = case_detail.get("scope") or {}
     draft = case_detail.get("draft") or {}
 
-    if case_record.get("max_rounds_reached"):
-        st.error("Escalated: maximum automatic NEEDS_INFO rounds (3) reached.")
-
+    changed = track_status_change(case_id, case_record["status"])
     st.markdown(
-        f"**Scope:** `{scope.get('scope_label', '-')}` | "
-        f"**Clauses:** `{', '.join(scope.get('cited_clause_ids') or []) or 'None'}` | "
-        f"**BOQ:** `{', '.join(scope.get('cited_boq_ids') or []) or 'None'}`"
+        case_header_html(case_record, project_name, lang, changed=changed),
+        unsafe_allow_html=True,
     )
 
-    col_close, col_reject, col_return = st.columns(3)
-    with col_close:
-        if st.button("Confirm Within Scope & Close", key=f"qs_confirm_{case_id}"):
-            api_client.qs_action(case_id, {"actor_role": "QS", "action": "CONFIRM_WITHIN_SCOPE_CLOSE"})
-            st.success("Closed as within scope.")
-    with col_reject:
-        reject_reason = st.text_input("Reject Reason", key=f"qs_rej_reason_{case_id}")
-        if st.button("Reject & Close", key=f"qs_reject_{case_id}"):
-            api_client.qs_action(case_id, {"actor_role": "QS", "action": "REJECT_CLOSE", "reason": reject_reason})
-            st.success("Closed as rejected.")
-    with col_return:
-        return_reason = st.text_input("Return Note", key=f"qs_ret_reason_{case_id}")
-        if st.button("Return to Engineer", key=f"qs_return_{case_id}"):
-            api_client.qs_action(case_id, {"actor_role": "QS", "action": "RETURN_TO_ENGINEER", "reason": return_reason})
-            st.success("Returned to Site Engineer (round counter preserved).")
+    if case_record.get("max_rounds_reached"):
+        st.error(t("qs_max_rounds_banner", lang))
 
-    st.markdown("#### Override Scope / Citations / Draft")
-    current_label = scope.get("scope_label", "Possibly additional")
-    default_index = SCOPE_OPTIONS.index(current_label) if current_label in SCOPE_OPTIONS else 1
-    new_label = st.selectbox("Override Scope Label", SCOPE_OPTIONS, index=default_index, key=f"qs_scope_{case_id}")
-    clauses_csv = st.text_input("Cited Clause IDs (comma-separated)", value=", ".join(scope.get("cited_clause_ids") or []), key=f"qs_clauses_{case_id}")
-    boq_csv = st.text_input("Cited BOQ IDs (comma-separated)", value=", ".join(scope.get("cited_boq_ids") or []), key=f"qs_boq_{case_id}")
-    draft_md = st.text_area("Variation Draft Markdown (optional edit)", value=draft.get("body_markdown", ""), key=f"qs_draft_{case_id}")
-    override_reason = st.text_input("Mandatory Override Reason", key=f"qs_override_reason_{case_id}")
-    if st.button("Save Override & Generate Draft", key=f"qs_override_btn_{case_id}"):
-        api_client.qs_action(
-            case_id,
-            build_qs_override_payload(
-                scope_label=new_label,
-                clause_ids_csv=clauses_csv,
-                boq_ids_csv=boq_csv,
-                draft_markdown=draft_md,
-                reason=override_reason,
-            ),
+    clauses_html = " ".join(mono_span(cid) for cid in (scope.get("cited_clause_ids") or [])) or html.escape(t("tl_none", lang))
+    boq_html = " ".join(mono_span(bid) for bid in (scope.get("cited_boq_ids") or [])) or html.escape(t("tl_none", lang))
+    st.markdown(
+        f'<div class="sp-card sp-enter">'
+        f'<div class="sp-badge-row"><strong>{html.escape(t("qs_scope_label", lang))}:</strong> '
+        f'<span class="sp-round-chip">{html.escape(scope_label_text(str(scope.get("scope_label", "-")), lang))}</span></div>'
+        f"{confidence_bar_html(scope.get('confidence'), t('tl_scope_confidence', lang), lang)}"
+        f'<div class="sp-badge-row"><strong>{html.escape(t("tl_cited_clauses", lang))}:</strong> {clauses_html}</div>'
+        f'<div class="sp-badge-row"><strong>{html.escape(t("tl_cited_boq", lang))}:</strong> {boq_html}</div>'
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
+    with st.container(border=True):
+        st.subheader(t("qs_decision_heading", lang))
+        waivables = waivable_evidence_ids(case_record, case_detail.get("evidence") or [])
+        selected_waivers = (
+            st.multiselect(t("qs_waive_label", lang), waivables, key=f"qs_waive_{case_id}")
+            if waivables
+            else []
         )
-        st.success("Override and draft saved.")
-
-    waivables = waivable_evidence_ids(case_record, case_detail.get("evidence") or [])
-    selected_waivers = st.multiselect("Waive Missing Evidence (max-rounds only)", waivables, key=f"qs_waive_{case_id}") if waivables else []
-    waiver_reason = st.text_input("Waiver Reason (required if waiving)", key=f"qs_waive_reason_{case_id}") if selected_waivers else ""
-    if st.button("Approve to PM", key=f"qs_approve_pm_{case_id}"):
-        api_client.qs_action(
-            case_id,
-            build_qs_approve_payload(waive_evidence_ids=selected_waivers, reason=waiver_reason),
+        if waivables:
+            render_field_helper(t("qs_waive_help", lang))
+        waiver_reason = (
+            st.text_input(t("qs_waive_reason_label", lang), key=f"qs_waive_reason_{case_id}")
+            if selected_waivers
+            else ""
         )
-        st.success("Case advanced to PM_APPROVAL.")
+        if selected_waivers:
+            render_field_helper(t("qs_waive_reason_help", lang))
+
+        if st.button(t("qs_approve_btn", lang), key=f"qs_approve_pm_{case_id}", type="primary", width="stretch"):
+            try:
+                api_client.qs_action(
+                    case_id,
+                    build_qs_approve_payload(waive_evidence_ids=selected_waivers, reason=waiver_reason),
+                )
+                set_feedback(
+                    "success",
+                    case_id,
+                    t("qs_feedback_approved", lang, case_id=case_id),
+                    next_role="PM",
+                    case_id=case_id,
+                )
+                st.rerun()
+            except Exception as exc:
+                st.error(str(exc))
+        render_field_helper(t("qs_approve_help", lang))
+
+        col_close, col_reject, col_return = st.columns(3)
+        with col_close:
+            if st.button(t("qs_confirm_btn", lang), key=f"qs_confirm_{case_id}", width="stretch"):
+                try:
+                    api_client.qs_action(case_id, {"actor_role": "QS", "action": "CONFIRM_WITHIN_SCOPE_CLOSE"})
+                    set_feedback("success", case_id, t("qs_feedback_closed_within", lang, case_id=case_id), case_id=case_id)
+                    st.rerun()
+                except Exception as exc:
+                    st.error(str(exc))
+            render_field_helper(t("qs_confirm_help", lang))
+        with col_reject:
+            reject_reason = st.text_input(t("qs_reject_reason_label", lang), key=f"qs_rej_reason_{case_id}")
+            render_field_helper(t("qs_reject_reason_help", lang))
+            if st.button(t("qs_reject_btn", lang), key=f"qs_reject_{case_id}", width="stretch"):
+                try:
+                    api_client.qs_action(case_id, {"actor_role": "QS", "action": "REJECT_CLOSE", "reason": reject_reason})
+                    set_feedback("warning", case_id, t("qs_feedback_rejected", lang, case_id=case_id), case_id=case_id)
+                    st.rerun()
+                except Exception as exc:
+                    st.error(str(exc))
+        with col_return:
+            return_reason = st.text_input(t("qs_return_reason_label", lang), key=f"qs_ret_reason_{case_id}")
+            render_field_helper(t("qs_return_reason_help", lang))
+            if st.button(t("qs_return_btn", lang), key=f"qs_return_{case_id}", width="stretch"):
+                try:
+                    api_client.qs_action(case_id, {"actor_role": "QS", "action": "RETURN_TO_ENGINEER", "reason": return_reason})
+                    set_feedback(
+                        "info",
+                        case_id,
+                        t("qs_feedback_returned", lang, case_id=case_id),
+                        next_role="SITE_ENGINEER",
+                        case_id=case_id,
+                    )
+                    st.rerun()
+                except Exception as exc:
+                    st.error(str(exc))
+
+    with st.expander(t("qs_override_heading", lang), expanded=False):
+        current_label = scope.get("scope_label", "Possibly additional")
+        default_index = SCOPE_OPTIONS.index(current_label) if current_label in SCOPE_OPTIONS else 1
+        new_label = st.selectbox(
+            t("qs_scope_label", lang),
+            SCOPE_OPTIONS,
+            index=default_index,
+            format_func=lambda s: scope_label_text(s, lang),
+            key=f"qs_scope_{case_id}",
+        )
+        render_field_helper(t("qs_scope_help", lang))
+        clauses_csv = st.text_input(
+            t("qs_clauses_label", lang),
+            value=", ".join(scope.get("cited_clause_ids") or []),
+            key=f"qs_clauses_{case_id}",
+        )
+        render_field_helper(t("qs_clauses_help", lang))
+        boq_csv = st.text_input(
+            t("qs_boq_label", lang),
+            value=", ".join(scope.get("cited_boq_ids") or []),
+            key=f"qs_boq_{case_id}",
+        )
+        render_field_helper(t("qs_boq_help", lang))
+        draft_md = st.text_area(
+            t("qs_draft_label", lang),
+            value=draft.get("body_markdown", ""),
+            key=f"qs_draft_{case_id}",
+        )
+        render_field_helper(t("qs_draft_help", lang))
+        override_reason = st.text_input(t("qs_override_reason_label", lang), key=f"qs_override_reason_{case_id}")
+        render_field_helper(t("qs_override_reason_help", lang))
+        if st.button(t("qs_override_btn", lang), key=f"qs_override_btn_{case_id}"):
+            try:
+                api_client.qs_action(
+                    case_id,
+                    build_qs_override_payload(
+                        scope_label=new_label,
+                        clause_ids_csv=clauses_csv,
+                        boq_ids_csv=boq_csv,
+                        draft_markdown=draft_md,
+                        reason=override_reason,
+                    ),
+                )
+                set_feedback("success", case_id, t("qs_feedback_overridden", lang, case_id=case_id), case_id=case_id)
+                st.rerun()
+            except Exception as exc:
+                st.error(str(exc))
 
 
-def _render_client_tracking_controls(api_client, case_detail: dict[str, Any], actor_role: str) -> None:
+def _render_client_tracking_controls(
+    api_client,
+    case_detail: dict[str, Any],
+    actor_role: str,
+    lang: str,
+    project_name: str,
+) -> None:
     import streamlit as st
 
     case_record = case_detail["case"]
     case_id = case_record["case_id"]
     status = case_record["status"]
+    changed = track_status_change(case_id, status)
+    st.markdown(
+        case_header_html(case_record, project_name, lang, changed=changed),
+        unsafe_allow_html=True,
+    )
+
     if status == "SUBMITTED":
-        if st.button("Mark Sent to Client", key=f"{actor_role}_mark_sent_{case_id}"):
-            api_client.mark_sent_to_client(case_id, {"actor_role": actor_role})
-            st.success("Case marked as sent to client (AWAITING_CLIENT).")
+        if st.button(t("pm_mark_sent_btn", lang), key=f"{actor_role}_mark_sent_{case_id}", type="primary"):
+            try:
+                api_client.mark_sent_to_client(case_id, {"actor_role": actor_role})
+                set_feedback("success", case_id, t("pm_feedback_marked_sent", lang, case_id=case_id), case_id=case_id)
+                st.rerun()
+            except Exception as exc:
+                st.error(str(exc))
+        render_field_helper(t("pm_mark_sent_help", lang))
     elif status == "AWAITING_CLIENT":
-        outcome = st.selectbox("Client Outcome", CLIENT_OUTCOMES, key=f"{actor_role}_outcome_{case_id}")
-        reopen = st.checkbox("Reopen to UNDER_REVIEW (Revised only)", key=f"{actor_role}_reopen_{case_id}")
-        notes = st.text_input("Client Response Notes", key=f"{actor_role}_notes_{case_id}")
-        if st.button("Record Client Response", key=f"{actor_role}_client_resp_{case_id}"):
-            api_client.record_client_response(
-                case_id,
-                {"actor_role": actor_role, "outcome": outcome, "reopen_for_revision": reopen, "notes": notes},
-            )
-            st.success("Client response recorded.")
+        outcome = st.selectbox(
+            t("pm_outcome_label", lang),
+            CLIENT_OUTCOMES,
+            format_func=lambda o: outcome_label(o, lang),
+            key=f"{actor_role}_outcome_{case_id}",
+        )
+        render_field_helper(t("pm_outcome_help", lang))
+        reopen = st.checkbox(t("pm_reopen_label", lang), key=f"{actor_role}_reopen_{case_id}")
+        render_field_helper(t("pm_reopen_help", lang))
+        notes = st.text_input(t("pm_notes_label", lang), key=f"{actor_role}_notes_{case_id}")
+        render_field_helper(t("pm_notes_help", lang))
+        if st.button(t("pm_record_resp_btn", lang), key=f"{actor_role}_client_resp_{case_id}", type="primary"):
+            try:
+                api_client.record_client_response(
+                    case_id,
+                    {"actor_role": actor_role, "outcome": outcome, "reopen_for_revision": reopen, "notes": notes},
+                )
+                set_feedback("success", case_id, t("pm_feedback_client_resp", lang, case_id=case_id), case_id=case_id)
+                st.rerun()
+            except Exception as exc:
+                st.error(str(exc))
 
 
-def render_qs_view(api_client, project_id: str) -> None:
+def render_qs_view(
+    api_client,
+    project_id: str,
+    *,
+    lang: str = "en",
+    project_name: str = "",
+) -> None:
     import streamlit as st
 
-    st.header("Quantity Surveyor (QS) Review Queue")
     cases = api_client.list_cases(project_id)
+    st.markdown(
+        workspace_header_html("QS", project_name, project_id, cases, lang),
+        unsafe_allow_html=True,
+    )
+    render_feedback_banner(lang)
+
+    st.subheader(t("qs_queue_heading", lang))
     review_queue = filter_qs_queue(cases)
     if not review_queue:
-        st.info("No cases currently in UNDER_REVIEW.")
+        st.markdown(
+            empty_state_html(
+                t("qs_empty_title", lang),
+                t("qs_empty_body", lang),
+                t("qs_empty_hint", lang),
+            ),
+            unsafe_allow_html=True,
+        )
     for case_detail in review_queue:
-        case_record = case_detail["case"]
-        flag = " [MAX ROUNDS]" if case_record.get("max_rounds_reached") else ""
-        with st.expander(f"{case_record['case_id']} — UNDER_REVIEW{flag}", expanded=True):
-            _render_under_review_controls(api_client, case_detail)
-            render_case_timeline(case_detail)
+        with st.container(border=True):
+            _render_under_review_controls(api_client, case_detail, lang, project_name)
+            render_case_timeline(case_detail, lang=lang, project_name=project_name)
 
     client_cases = [c for c in cases if (c.get("case") or {}).get("status") in {"SUBMITTED", "AWAITING_CLIENT"}]
     if client_cases:
-        st.divider()
-        st.subheader("Client Submission & Response Tracking")
+        st.subheader(t("qs_client_heading", lang))
         for case_detail in client_cases:
-            case_record = case_detail["case"]
-            with st.expander(f"{case_record['case_id']} — {case_record['status']}"):
-                _render_client_tracking_controls(api_client, case_detail, "QS")
-                render_case_timeline(case_detail)
+            with st.container(border=True):
+                _render_client_tracking_controls(api_client, case_detail, "QS", lang, project_name)
+                render_case_timeline(case_detail, lang=lang, project_name=project_name)

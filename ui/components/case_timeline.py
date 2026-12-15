@@ -2,7 +2,22 @@
 
 from __future__ import annotations
 
+import html
+import json
 from typing import Any
+
+from ui.i18n import (
+    evidence_status_label,
+    field_label,
+    scope_label_text,
+    t,
+    to_latin_digits,
+)
+from ui.theme import (
+    confidence_bar_html,
+    mono_span,
+    status_pill_html,
+)
 
 
 def format_evidence_rows(evidence: list[dict[str, Any]]) -> list[dict[str, str]]:
@@ -80,52 +95,221 @@ def format_audit_timeline(audit_events: list[dict[str, Any]]) -> list[dict[str, 
     return timeline
 
 
-def render_case_timeline(case_detail: dict[str, Any]) -> None:
+def _localize_warning(warning: str, lang: str) -> str:
+    if lang != "ar":
+        return warning
+    lower = warning.lower()
+    if "written instruction" in lower:
+        return t("warn_verbal_missing_written", lang)
+    if "max automatic" in lower or "3" in lower and "round" in lower:
+        return t("warn_max_rounds", lang)
+    if "no matching boq" in lower:
+        return t("warn_zero_boq", lang)
+    return warning
+
+
+def _format_num(value: Any) -> str:
+    if value is None or value == "":
+        return "—"
+    if isinstance(value, float) and value.is_integer():
+        return to_latin_digits(int(value))
+    return to_latin_digits(value)
+
+
+def _evidence_badge_html(status: str, lang: str) -> str:
+    palette = {
+        "present": ("#DCFCE7", "#166534", "#4ADE80"),
+        "missing": ("#FEF3C7", "#92400E", "#F59E0B"),
+        "warning": ("#FFEDD5", "#9A3412", "#FB923C"),
+        "waived": ("#E0E7FF", "#3730A3", "#818CF8"),
+    }
+    bg, fg, border = palette.get(status, ("#F1F5F9", "#334155", "#CBD5E1"))
+    label = html.escape(evidence_status_label(status, lang))
+    return (
+        f'<span class="sp-pill" style="background:{bg};color:{fg};border-color:{border};">'
+        f"<span>{label}</span>"
+        f"</span>"
+    )
+
+
+def render_case_timeline(
+    case_detail: dict[str, Any],
+    *,
+    lang: str = "en",
+    project_name: str = "",
+) -> None:
     import streamlit as st
+
+    instruction = case_detail.get("instruction") or {}
+    scope = case_detail.get("scope") or {}
+
+    if instruction:
+        st.subheader(t("tl_instruction_heading", lang))
+        form_val = str(instruction.get("form", "unknown"))
+        form_text = t(f"form_{form_val}", lang) if form_val in {"verbal", "written", "unknown"} else form_val
+        rows_html = [
+            (field_label("work", lang), html.escape(str(instruction.get("work") or "—")), False),
+            (field_label("location", lang), html.escape(str(instruction.get("location") or "—")), False),
+            (field_label("requester", lang), html.escape(str(instruction.get("requester") or "—")), False),
+            (field_label("form", lang), html.escape(form_text), False),
+            (field_label("requested_quantity", lang), _format_num(instruction.get("requested_quantity")), True),
+            (field_label("installed_quantity", lang), _format_num(instruction.get("installed_quantity")), True),
+            (field_label("boq_quantity", lang), _format_num(instruction.get("boq_quantity")), True),
+            (field_label("deadline", lang), html.escape(to_latin_digits(instruction.get("deadline") or "—")), False),
+        ]
+        table_body = "".join(
+            f"<tr>"
+            f"<td><strong>{html.escape(label)}</strong></td>"
+            f'<td class="{"sp-num-cell sp-num" if is_num else ""}" {"dir=\"ltr\"" if is_num else ""}>{val}</td>'
+            f"</tr>"
+            for label, val, is_num in rows_html
+        )
+        st.markdown(
+            f'<div class="sp-table-wrap sp-enter">'
+            f'<table class="sp-table">'
+            f"<thead><tr><th>{html.escape(t('tbl_field', lang))}</th><th>{html.escape(t('tbl_value', lang))}</th></tr></thead>"
+            f"<tbody>{table_body}</tbody>"
+            f"</table></div>",
+            unsafe_allow_html=True,
+        )
+
+        confidences = instruction.get("field_confidences") or {}
+        if confidences:
+            bars = "".join(
+                confidence_bar_html(score, field_label(fname, lang) if fname != f"field_{fname}" else fname, lang)
+                for fname, score in confidences.items()
+            )
+            st.markdown(
+                f'<div class="sp-card sp-enter">'
+                f'<div class="sp-card-title">{html.escape(t("tl_field_confidence", lang))}</div>'
+                f'<div class="sp-conf-grid">{bars}</div>'
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+
+    if scope:
+        st.subheader(t("tl_scope_heading", lang))
+        scope_text = scope_label_text(str(scope.get("scope_label", "-")), lang)
+        clauses_html = " ".join(mono_span(cid) for cid in (scope.get("cited_clause_ids") or [])) or html.escape(t("tl_none", lang))
+        boq_html = " ".join(mono_span(bid) for bid in (scope.get("cited_boq_ids") or [])) or html.escape(t("tl_none", lang))
+        scope_bar = confidence_bar_html(scope.get("confidence"), t("tl_scope_confidence", lang), lang)
+        rationale = html.escape(str(scope.get("rationale") or ""))
+        st.markdown(
+            f'<div class="sp-card sp-enter">'
+            f'<div class="sp-badge-row">'
+            f'<span class="sp-round-chip">{html.escape(scope_text)}</span>'
+            f"</div>"
+            f"{scope_bar}"
+            f'<div class="sp-badge-row"><strong>{html.escape(t("tl_cited_clauses", lang))}:</strong> {clauses_html}</div>'
+            f'<div class="sp-badge-row"><strong>{html.escape(t("tl_cited_boq", lang))}:</strong> {boq_html}</div>'
+            f'<p style="margin:0.55rem 0 0 0;"><strong>{html.escape(t("tl_rationale", lang))}:</strong> {rationale}</p>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
 
     warnings = collect_case_warnings(case_detail)
     if warnings:
-        st.subheader("Warnings")
+        st.subheader(t("tl_warnings_heading", lang))
         for warning in warnings:
-            st.warning(warning)
+            st.warning(_localize_warning(warning, lang))
 
-    st.subheader("Evidence Checklist")
+    st.subheader(t("tl_evidence_heading", lang))
     evidence_rows = format_evidence_rows(case_detail.get("evidence") or [])
     if evidence_rows:
-        st.table(evidence_rows)
+        ev_body = "".join(
+            f"<tr>"
+            f"<td>{mono_span(row['evidence_id'])}</td>"
+            f"<td>{html.escape(row['name'])}</td>"
+            f"<td>{mono_span(row['source'])}</td>"
+            f"<td>{_evidence_badge_html(row['status'], lang)}</td>"
+            f"<td>{html.escape(to_latin_digits(row['detail'] or '—'))}</td>"
+            f"</tr>"
+            for row in evidence_rows
+        )
+        st.markdown(
+            f'<div class="sp-table-wrap sp-enter">'
+            f'<table class="sp-table">'
+            f"<thead><tr>"
+            f"<th>{html.escape(t('tbl_ev_id', lang))}</th>"
+            f"<th>{html.escape(t('tbl_ev_item', lang))}</th>"
+            f"<th>{html.escape(t('tbl_ev_source', lang))}</th>"
+            f"<th>{html.escape(t('tbl_ev_status', lang))}</th>"
+            f"<th>{html.escape(t('tbl_ev_detail', lang))}</th>"
+            f"</tr></thead>"
+            f"<tbody>{ev_body}</tbody>"
+            f"</table></div>",
+            unsafe_allow_html=True,
+        )
     else:
-        st.info("No evidence items recorded.")
+        st.info(t("tl_no_evidence", lang))
 
     drafts = case_detail.get("drafts") or ([case_detail["draft"]] if case_detail.get("draft") else [])
     if drafts:
-        st.subheader("Variation Draft History")
+        st.subheader(t("tl_drafts_heading", lang))
         for draft in drafts:
-            with st.expander(f"Draft v{draft.get('version', 1)} — {draft.get('title', 'Variation Request')}"):
+            ver = to_latin_digits(draft.get("version", 1))
+            title = str(draft.get("title", "Variation Request"))
+            with st.expander(f"v{ver} — {title}"):
                 st.markdown(draft.get("body_markdown", ""))
 
-    st.subheader("Audit Timeline")
+    st.subheader(t("tl_audit_heading", lang))
     timeline = format_audit_timeline(case_detail.get("audit_events") or [])
     if not timeline:
-        st.info("No audit events recorded yet.")
+        st.info(t("tl_no_audit", lang))
     for entry in timeline:
-        prefix = "[BLOCKED] " if entry["blocked"] else ""
-        transition = f"{entry['from_status'] or 'START'} -> {entry['to_status'] or '-'}"
-        st.markdown(f"- **{prefix}{entry['action']}** ({entry['actor_role']}) `{transition}` {entry['reason']}")
+        blocked_html = (
+            f' <span class="sp-pill" style="background:#FEE2E2;color:#991B1B;border-color:#FCA5A5;">'
+            f'{html.escape(t("tl_blocked_tag", lang))}</span>'
+            if entry["blocked"]
+            else ""
+        )
+        from_s = entry["from_status"] or "START"
+        to_s = entry["to_status"] or "-"
+        transition = mono_span(f"{from_s} -> {to_s}")
+        to_pill = status_pill_html(entry["to_status"], lang) if entry["to_status"] else ""
+        reason_html = f'<div style="margin-top:0.25rem;color:#475569;font-size:0.84rem;">{html.escape(to_latin_digits(entry["reason"]))}</div>' if entry["reason"] else ""
+        diff_html = ""
         if entry["override_diff"]:
             diff = entry["override_diff"]
-            st.caption(
-                f"AI Original: {diff['original_scope']} -> QS Override: {diff['new_scope']} | Reason: {diff['reason']}"
+            diff_text = t(
+                "tl_ai_vs_qs",
+                lang,
+                orig=scope_label_text(str(diff["original_scope"]), lang),
+                new=scope_label_text(str(diff["new_scope"]), lang),
+                reason=to_latin_digits(diff["reason"]),
             )
+            diff_html = f'<div style="margin-top:0.25rem;color:#334155;font-size:0.82rem;">{html.escape(diff_text)}</div>'
 
-    st.subheader("Agent Message Trace")
+        st.markdown(
+            f'<div class="sp-audit-item sp-enter">'
+            f'<div class="sp-badge-row">'
+            f"{mono_span(entry['action'])}"
+            f'<span class="sp-round-chip">{html.escape(entry["actor_role"])}</span>'
+            f"{transition} {to_pill}{blocked_html}"
+            f"</div>"
+            f"{reason_html}{diff_html}"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+
     messages = case_detail.get("messages") or []
-    if not messages:
-        st.info("No internal agent messages recorded.")
-    for message in messages:
-        st.json({
-            "round": message.get("round_num", 0),
-            "sender": message.get("sender"),
-            "recipient": message.get("recipient"),
-            "type": message.get("message_type"),
-            "payload": message.get("payload_json"),
-        })
+    with st.expander(t("tl_messages_heading", lang), expanded=False):
+        if not messages:
+            st.info(t("tl_no_messages", lang))
+        for message in messages:
+            rnd = to_latin_digits(message.get("round_num", 0))
+            sender = html.escape(str(message.get("sender", "")))
+            recipient = html.escape(str(message.get("recipient", "")))
+            mtype = html.escape(str(message.get("message_type", "")))
+            payload = html.escape(json.dumps(message.get("payload_json", {}), ensure_ascii=False))
+            st.markdown(
+                f'<div class="sp-audit-item">'
+                f'<div class="sp-badge-row">'
+                f'<span class="sp-round-chip">R{rnd}</span>'
+                f"{mono_span(f'{sender} -> {recipient}')}"
+                f"{mono_span(mtype)}"
+                f"</div>"
+                f'<div class="sp-mono" style="display:block;margin-top:0.25rem;white-space:pre-wrap;">{payload}</div>'
+                f"</div>",
+                unsafe_allow_html=True,
+            )

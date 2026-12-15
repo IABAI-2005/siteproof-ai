@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import html
 import json
 import os
 from typing import Any
 
 import httpx
 
+from ui.i18n import normalize_lang, role_label, status_label, t
+from ui.theme import inject_stylesheet, render_field_helper
 from ui.views.engineer_view import render_engineer_view
 from ui.views.pm_view import render_pm_view
 from ui.views.qs_view import render_qs_view
@@ -44,7 +47,7 @@ class SiteProofAPIClient:
     def __init__(self, base_url: str | None = None, *, http_client: Any = None):
         self._client = http_client or httpx.Client(
             base_url=base_url or os.getenv("SITEPROOF_API_URL", "http://127.0.0.1:8000"),
-            timeout=30.0,
+            timeout=60.0,
         )
 
     @staticmethod
@@ -134,56 +137,87 @@ class SiteProofAPIClient:
         return self._json_or_raise(self._client.get("/api/reminders", params={"project_id": project_id}))
 
 
-def _render_project_upload_sidebar(api_client: SiteProofAPIClient) -> None:
+def _render_project_upload_sidebar(api_client: SiteProofAPIClient, lang: str) -> None:
     import streamlit as st
 
-    with st.sidebar.expander("Upload New Project (Contract + BOQ)"):
-        name = st.text_input("Project Name", key="proj_name")
-        description = st.text_input("Description", key="proj_desc")
-        contract_file = st.file_uploader("Contract PDF", type=["pdf"], key="proj_contract")
-        boq_file = st.file_uploader("BOQ CSV / XLSX", type=["csv", "xlsx"], key="proj_boq")
-        st.caption("BOQ Column Mapping")
-        col_code = st.text_input("item_code column", value="item_code", key="map_code")
-        col_desc = st.text_input("description column", value="description", key="map_desc")
-        col_unit = st.text_input("unit column", value="unit", key="map_unit")
-        col_qty = st.text_input("quantity column", value="quantity", key="map_qty")
-        col_rate = st.text_input("unit_rate column", value="unit_rate", key="map_rate")
-        col_sec = st.text_input("section column", value="section", key="map_section")
-        if st.button("Create Project", key="proj_create_btn"):
+    with st.sidebar.expander(t("upload_expander", lang)):
+        name = st.text_input(t("upload_proj_name", lang), key="proj_name")
+        render_field_helper(t("upload_proj_name_help", lang))
+        description = st.text_input(t("upload_proj_desc", lang), key="proj_desc")
+        render_field_helper(t("upload_proj_desc_help", lang))
+        contract_file = st.file_uploader(t("upload_contract", lang), type=["pdf"], key="proj_contract")
+        render_field_helper(t("upload_contract_help", lang))
+        boq_file = st.file_uploader(t("upload_boq", lang), type=["csv", "xlsx"], key="proj_boq")
+        render_field_helper(t("upload_boq_help", lang))
+        st.caption(t("upload_mapping_caption", lang))
+        col_code = st.text_input("item_code", value="item_code", key="map_code")
+        render_field_helper(t("upload_map_item_code_help", lang))
+        col_desc = st.text_input("description", value="description", key="map_desc")
+        render_field_helper(t("upload_map_description_help", lang))
+        col_unit = st.text_input("unit", value="unit", key="map_unit")
+        render_field_helper(t("upload_map_unit_help", lang))
+        col_qty = st.text_input("quantity", value="quantity", key="map_qty")
+        render_field_helper(t("upload_map_quantity_help", lang))
+        col_rate = st.text_input("unit_rate", value="unit_rate", key="map_rate")
+        render_field_helper(t("upload_map_unit_rate_help", lang))
+        col_sec = st.text_input("section", value="section", key="map_section")
+        render_field_helper(t("upload_map_section_help", lang))
+        if st.button(t("upload_create_btn", lang), key="proj_create_btn", width="stretch"):
             if contract_file is None or boq_file is None or not name.strip():
-                st.error("Project name, Contract PDF, and BOQ file are required.")
+                st.error(t("upload_missing_err", lang))
             else:
-                mapping = build_column_mapping_json(
-                    item_code=col_code, description=col_desc, unit=col_unit,
-                    quantity=col_qty, unit_rate=col_rate, section=col_sec,
-                )
-                created = api_client.create_project(
-                    name=name,
-                    description=description,
-                    column_mapping=mapping,
-                    contract=(contract_file.name, contract_file.getvalue()),
-                    boq=(boq_file.name, boq_file.getvalue()),
-                )
-                st.success(
-                    f"Indexed {created['clauses_indexed']} clauses and {created['boq_items_indexed']} BOQ items."
-                )
+                try:
+                    mapping = build_column_mapping_json(
+                        item_code=col_code, description=col_desc, unit=col_unit,
+                        quantity=col_qty, unit_rate=col_rate, section=col_sec,
+                    )
+                    created = api_client.create_project(
+                        name=name,
+                        description=description,
+                        column_mapping=mapping,
+                        contract=(contract_file.name, contract_file.getvalue()),
+                        boq=(boq_file.name, boq_file.getvalue()),
+                    )
+                    st.success(
+                        t(
+                            "upload_success",
+                            lang,
+                            clauses=created["clauses_indexed"],
+                            boq=created["boq_items_indexed"],
+                            name=name,
+                        )
+                    )
+                except Exception as exc:
+                    st.error(str(exc))
 
 
-def _render_notifications_sidebar(api_client: SiteProofAPIClient, project_id: str) -> None:
+def _render_notifications_sidebar(api_client: SiteProofAPIClient, project_id: str, lang: str) -> None:
     import streamlit as st
 
-    st.sidebar.divider()
-    st.sidebar.subheader("Notifications & Reminders")
-    sim_days = st.sidebar.number_input("Simulate +N days", min_value=0, max_value=90, value=6, step=1, key="sim_days")
-    if st.sidebar.button("Simulate +N days / Check Reminders", key="check_reminders_btn"):
-        fired = api_client.check_reminders(project_id, int(sim_days))
-        st.sidebar.info(f"Triggered {len(fired)} new reminder(s).")
+    st.sidebar.subheader(t("notifications_title", lang))
+    sim_days = st.sidebar.number_input(
+        t("sim_days_label", lang),
+        min_value=0,
+        max_value=90,
+        value=6,
+        step=1,
+        key="sim_days",
+    )
+    with st.sidebar:
+        render_field_helper(t("sim_days_help", lang))
+    if st.sidebar.button(t("check_reminders_btn", lang), key="check_reminders_btn", width="stretch"):
+        try:
+            fired = api_client.check_reminders(project_id, int(sim_days))
+            st.sidebar.info(t("reminders_triggered", lang, count=len(fired)))
+        except Exception as exc:
+            st.sidebar.error(str(exc))
 
     reminders = api_client.list_reminders(project_id)
     if not reminders:
-        st.sidebar.caption("No active reminders.")
+        st.sidebar.caption(t("no_reminders", lang))
     for reminder in reminders:
-        st.sidebar.warning(f"[{reminder['target_status']}] {reminder['message']}")
+        status_text = status_label(str(reminder.get("target_status", "")), lang)
+        st.sidebar.warning(f"[{status_text}] {reminder['message']}")
 
 
 def render_app(api_client: SiteProofAPIClient | None = None) -> None:
@@ -192,37 +226,75 @@ def render_app(api_client: SiteProofAPIClient | None = None) -> None:
     st.set_page_config(page_title="SiteProof AI", layout="wide")
     client = api_client or SiteProofAPIClient()
 
-    st.sidebar.title("SiteProof AI")
-    role_display = st.sidebar.radio(
-        "Active Role (Passwordless)",
-        [label for label, _ in ROLE_LABELS],
-        key="active_role_switcher",
+    brand_slot = st.sidebar.empty()
+
+    current_lang = normalize_lang(st.session_state.get("sp_lang", "en"))
+    selected_lang = st.sidebar.segmented_control(
+        t("language_label", current_lang),
+        ["en", "ar"],
+        default=current_lang,
+        format_func=lambda code: t(f"lang_{code}", "en"),
+        key="ui_language",
+        bind="query-params",
+        width="stretch",
     )
-    active_role = dict(ROLE_LABELS)[role_display]
+    lang = normalize_lang(selected_lang or current_lang)
+    st.session_state["sp_lang"] = lang
+    inject_stylesheet(lang)
+
+    brand_slot.markdown(
+        f'<div class="sp-brand">'
+        f'<div class="sp-brand-name">{html.escape(t("brand_name", lang))}</div>'
+        f'<div class="sp-brand-tag">{html.escape(t("brand_tagline", lang))}</div>'
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+    with st.sidebar:
+        render_field_helper(t("language_helper", lang))
+
+    pending_role = st.session_state.pop("sp_pending_role", None)
+    if pending_role in {"SITE_ENGINEER", "QS", "PM"}:
+        st.session_state["active_role_switcher"] = pending_role
+
+    role_codes = [code for _, code in ROLE_LABELS]
+    active_role = st.sidebar.radio(
+        t("role_label", lang),
+        role_codes,
+        format_func=lambda code: role_label(code, lang),
+        key="active_role_switcher",
+        bind="query-params",
+    )
+    with st.sidebar:
+        render_field_helper(t("role_helper", lang))
 
     projects = client.list_projects()
     project_ids = [project["project_id"] for project in projects]
     if not project_ids:
-        st.warning("No projects indexed yet. Upload a project in the sidebar.")
-        _render_project_upload_sidebar(client)
+        st.warning(t("no_projects_warning", lang))
+        _render_project_upload_sidebar(client, lang)
         return
 
-    project_labels = {p["project_id"]: f"{p['name']} ({p['project_id']})" for p in projects}
+    project_map = {p["project_id"]: p for p in projects}
     selected_project_id = st.sidebar.selectbox(
-        "Project",
+        t("project_label", lang),
         project_ids,
-        format_func=lambda pid: project_labels[pid],
+        format_func=lambda pid: f"{project_map[pid]['name']} ({pid})",
         key="selected_project_id",
+        bind="query-params",
     )
-    _render_project_upload_sidebar(client)
-    _render_notifications_sidebar(client, selected_project_id)
+    with st.sidebar:
+        render_field_helper(t("project_helper", lang))
 
+    _render_project_upload_sidebar(client, lang)
+    _render_notifications_sidebar(client, selected_project_id, lang)
+
+    selected_project_name = str(project_map[selected_project_id].get("name", selected_project_id))
     if active_role == "SITE_ENGINEER":
-        render_engineer_view(client, selected_project_id)
+        render_engineer_view(client, selected_project_id, lang=lang, project_name=selected_project_name)
     elif active_role == "QS":
-        render_qs_view(client, selected_project_id)
+        render_qs_view(client, selected_project_id, lang=lang, project_name=selected_project_name)
     else:
-        render_pm_view(client, selected_project_id)
+        render_pm_view(client, selected_project_id, lang=lang, project_name=selected_project_name)
 
 
 if __name__ == "__main__":
