@@ -78,7 +78,7 @@ description: "Task list for SiteProof AI implementation organized by user story 
 
 **Independent Test**: Upload an audio clip via `transcribe_voice`, edit the returned transcript before calling `submit_instruction`, and separately submit a photo+caption and a PDF/TXT report verifying stored photo attachment and extracted English `InstructionRecord`.
 
-- [ ] T026 [P] [US2] [Track 3 — Omar Taha] Implement PDF/TXT site report text extractor (rejecting empty/corrupted/unsupported files clearly) in `app/ingestion/report_parser.py` and add tests to `tests/test_ingestion.py` (depends on T012; verify: `pytest tests/test_ingestion.py -k report_parser`)
+- [X] T026 [P] [US2] [Track 3 — Omar Taha] Implement PDF/TXT site report text extractor (rejecting empty/corrupted/unsupported files clearly) in `app/ingestion/report_parser.py` and add tests to `tests/test_ingestion.py` (depends on T012; verify: `pytest tests/test_ingestion.py -k report_parser`)
 - [ ] T027 [US2] [Track 1 — Mohamed Khafagy] Extend `CoordinatorService.transcribe_voice` and `submit_instruction` to handle `VOICE` (editable `transcript_text`), `PHOTO_CAPTION` (save file to evidence storage, extract from caption only), and `SITE_REPORT` (`report_parser`), plus attachment validation in `app/coordinator/coordinator.py` (depends on T011, T024, T026; verify: `pytest tests/test_domain_and_db.py -k us2_modalities`)
 - [ ] T028 [US2] [Track 2 — Ismail Ahmed] Add `POST /api/cases/transcribe` and multipart upload handling for `photo` / `report` on `POST /api/cases` and `POST /api/cases/{case_id}/needs-info` in `app/api/routes/cases.py`, plus route unit tests in `tests/test_providers_and_api.py` (depends on T025, T027; verify: `pytest tests/test_providers_and_api.py -k transcribe_and_uploads`)
 

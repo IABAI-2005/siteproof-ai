@@ -41,3 +41,30 @@ def test_seed_counts_and_indexer():
     index_project(project, clauses, items, repository)
     assert repository.count("clauses") == 20
     assert repository.count("boq_items") == 30
+
+
+def test_report_parser_extracts_txt_and_pdf_and_rejects_invalid_files():
+    import pytest
+    from io import BytesIO
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import Paragraph, SimpleDocTemplate
+    from reportlab.lib.styles import getSampleStyleSheet
+    from app.ingestion.report_parser import extract_report_text
+
+    assert extract_report_text("Install 12 extra outlets on Floor 2.".encode("utf-8"), "daily.txt") == (
+        "Install 12 extra outlets on Floor 2."
+    )
+
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4)
+    styles = getSampleStyleSheet()
+    doc.build([Paragraph("Site Report: Add 15 sockets on Floor 3 per Eng. Tarek.", styles["BodyText"])])
+    extracted_pdf = extract_report_text(buffer.getvalue(), "site_report.pdf")
+    assert "Add 15 sockets on Floor 3" in extracted_pdf
+
+    with pytest.raises(ValueError, match="empty"):
+        extract_report_text(b"   ", "empty.txt")
+    with pytest.raises(ValueError, match="Unsupported"):
+        extract_report_text(b"binary", "report.docx")
+    with pytest.raises(ValueError, match="Invalid or corrupted PDF"):
+        extract_report_text(b"not-a-pdf-file", "broken.pdf")

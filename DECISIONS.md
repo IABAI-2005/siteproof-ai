@@ -123,3 +123,9 @@
 - **Variation Request:** Structured decision-support draft (exported as Markdown + PDF at PM approval) summarizing the instruction, cited contract/BOQ basis, evidence warnings, and sign-offs.
 - **Automatic `NEEDS_INFO` Round:** An assess–ask–reassess cycle triggered by missing evidence or low confidence, capped at 3 rounds by the Coordinator before auto-escalating to QS (`UNDER_REVIEW`). QS manual send-backs do not count toward or reset this cap.
 - **Coordinator:** Deterministic Python state machine enforcing role permissions, transition gates, citation validity, and the 3-round loop limit.
+
+---
+
+## Implementation Decisions Log (Autonomous Run)
+- **Skills check:** `grill-with-docs` and `improve-codebase-architecture` were not installed in `.agents/skills` (only `speckit-*` skills are in `.agents/skills`; `clean-code-guard` and `test-guard` are installed globally); applied manual architecture/spec review where missing.
+- **T026:** Used `PyMuPDF` (`fitz`) -> `pdfplumber` -> pure-Python PDF stream fallback in `app/ingestion/report_parser.py` because neither `fitz` nor `pdfplumber` is installed in the local Python environment, keeping real `reportlab` PDF extraction deterministic and dependency-free.
