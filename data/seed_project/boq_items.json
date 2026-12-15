@@ -2,271 +2,271 @@
   {
     "item_code": "BOQ-01",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 1",
-    "unit": "nr",
-    "quantity": 10.0,
-    "unit_rate": 100.0,
-    "section": "General"
+    "description": "Bulk excavation in sandy soil for basement and raft foundation",
+    "unit": "m3",
+    "quantity": 950.0,
+    "unit_rate": 180.0,
+    "section": "Substructure"
   },
   {
     "item_code": "BOQ-02",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 2",
-    "unit": "nr",
-    "quantity": 20.0,
-    "unit_rate": 200.0,
-    "section": "General"
+    "description": "Plain concrete blinding Grade C15 (100 mm thick) under raft foundation",
+    "unit": "m3",
+    "quantity": 45.0,
+    "unit_rate": 2600.0,
+    "section": "Substructure"
   },
   {
     "item_code": "BOQ-03",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 3",
-    "unit": "nr",
-    "quantity": 30.0,
-    "unit_rate": 300.0,
-    "section": "General"
+    "description": "Reinforced concrete Grade C35 for raft foundation and basement retaining walls",
+    "unit": "m3",
+    "quantity": 320.0,
+    "unit_rate": 4800.0,
+    "section": "Substructure"
   },
   {
     "item_code": "BOQ-04",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 4",
-    "unit": "nr",
-    "quantity": 40.0,
-    "unit_rate": 400.0,
-    "section": "General"
+    "description": "Reinforced concrete Grade C35 for superstructure columns, beams, and flat slabs",
+    "unit": "m3",
+    "quantity": 680.0,
+    "unit_rate": 5100.0,
+    "section": "Superstructure"
   },
   {
     "item_code": "BOQ-05",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 5",
-    "unit": "nr",
-    "quantity": 50.0,
-    "unit_rate": 500.0,
-    "section": "General"
+    "description": "Deformed steel reinforcement Grade B500B supplied, cut, bent, and fixed",
+    "unit": "ton",
+    "quantity": 115.0,
+    "unit_rate": 42000.0,
+    "section": "Superstructure"
   },
   {
     "item_code": "BOQ-06",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 6",
-    "unit": "nr",
-    "quantity": 60.0,
-    "unit_rate": 600.0,
-    "section": "General"
+    "description": "250 mm hollow cement blockwork for external perimeter walls in 1:4 mortar",
+    "unit": "m2",
+    "quantity": 1650.0,
+    "unit_rate": 420.0,
+    "section": "Masonry"
   },
   {
     "item_code": "BOQ-07",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 7",
-    "unit": "nr",
-    "quantity": 70.0,
-    "unit_rate": 700.0,
-    "section": "General"
+    "description": "120 mm cement blockwork for internal apartment partitions with wall ties and lintels",
+    "unit": "m2",
+    "quantity": 2100.0,
+    "unit_rate": 290.0,
+    "section": "Masonry"
   },
   {
     "item_code": "BOQ-08",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 8",
-    "unit": "nr",
-    "quantity": 80.0,
-    "unit_rate": 800.0,
-    "section": "General"
+    "description": "Internal 20 mm cement-sand plastering on walls and soffits with spatter dash",
+    "unit": "m2",
+    "quantity": 5400.0,
+    "unit_rate": 165.0,
+    "section": "Finishes"
   },
   {
     "item_code": "BOQ-09",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 9",
-    "unit": "nr",
-    "quantity": 90.0,
-    "unit_rate": 900.0,
-    "section": "General"
+    "description": "External 20 mm cement-sand facade plastering with galvanized corner beads",
+    "unit": "m2",
+    "quantity": 1750.0,
+    "unit_rate": 195.0,
+    "section": "Finishes"
   },
   {
     "item_code": "BOQ-10",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 10",
-    "unit": "nr",
-    "quantity": 100.0,
-    "unit_rate": 1000.0,
-    "section": "General"
+    "description": "Roof waterproofing \u2014 single layer 3 mm bituminous membrane with screed (no XPS insulation)",
+    "unit": "m2",
+    "quantity": 420.0,
+    "unit_rate": 310.0,
+    "section": "Waterproofing"
   },
   {
     "item_code": "BOQ-11",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 11",
-    "unit": "nr",
-    "quantity": 110.0,
-    "unit_rate": 1100.0,
-    "section": "General"
+    "description": "Cementitious brush-applied wet-area waterproofing for bathrooms and kitchens (2 coats)",
+    "unit": "m2",
+    "quantity": 380.0,
+    "unit_rate": 260.0,
+    "section": "Waterproofing"
   },
   {
     "item_code": "BOQ-12",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 12",
-    "unit": "nr",
-    "quantity": 120.0,
-    "unit_rate": 1200.0,
-    "section": "General"
+    "description": "Matte 600x600 mm porcelain floor tiles for apartments and internal corridors",
+    "unit": "m2",
+    "quantity": 1150.0,
+    "unit_rate": 720.0,
+    "section": "Finishes"
   },
   {
     "item_code": "BOQ-13",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 13",
-    "unit": "nr",
-    "quantity": 130.0,
-    "unit_rate": 1300.0,
-    "section": "General"
+    "description": "Glazed 300x600 mm ceramic wall tiles for bathrooms and kitchens with adhesive and grout",
+    "unit": "m2",
+    "quantity": 920.0,
+    "unit_rate": 540.0,
+    "section": "Finishes"
   },
   {
     "item_code": "BOQ-14",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 14",
-    "unit": "nr",
-    "quantity": 140.0,
-    "unit_rate": 1400.0,
-    "section": "General"
+    "description": "Internal washable matte acrylic emulsion paint (primer, 2 putty coats, 2 finish coats)",
+    "unit": "m2",
+    "quantity": 5400.0,
+    "unit_rate": 140.0,
+    "section": "Finishes"
   },
   {
     "item_code": "BOQ-15",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 15",
-    "unit": "nr",
-    "quantity": 150.0,
-    "unit_rate": 1500.0,
-    "section": "General"
+    "description": "Exterior acrylic textured facade paint over alkali-resistant primer",
+    "unit": "m2",
+    "quantity": 1750.0,
+    "unit_rate": 210.0,
+    "section": "Finishes"
   },
   {
     "item_code": "BOQ-16",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 16",
-    "unit": "nr",
-    "quantity": 160.0,
-    "unit_rate": 1600.0,
-    "section": "Electrical"
+    "description": "Aluminum windows and balcony doors \u2014 standard non-thermal frames, 6 mm single clear glass",
+    "unit": "m2",
+    "quantity": 280.0,
+    "unit_rate": 3800.0,
+    "section": "Doors & Windows"
   },
   {
     "item_code": "BOQ-17",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 17",
+    "description": "60-minute fire-rated solid-core oak-veneered apartment main entrance doors with lockset",
     "unit": "nr",
-    "quantity": 170.0,
-    "unit_rate": 1700.0,
-    "section": "Electrical"
+    "quantity": 10.0,
+    "unit_rate": 14500.0,
+    "section": "Doors & Windows"
   },
   {
     "item_code": "BOQ-18",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 18",
+    "description": "Internal flush HDF bedroom and bathroom doors complete with stainless steel hardware",
     "unit": "nr",
-    "quantity": 180.0,
-    "unit_rate": 1800.0,
-    "section": "Electrical"
+    "quantity": 50.0,
+    "unit_rate": 6200.0,
+    "section": "Doors & Windows"
   },
   {
     "item_code": "BOQ-19",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 19",
+    "description": "Basement 400A Main Distribution Board (MDB) and 10 apartment 63A sub-distribution boards",
     "unit": "nr",
-    "quantity": 190.0,
-    "unit_rate": 1900.0,
+    "quantity": 11.0,
+    "unit_rate": 28000.0,
     "section": "Electrical"
   },
   {
     "item_code": "BOQ-20",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 20",
+    "description": "Concealed PVC conduits, copper wiring, and 16A twin power socket points",
     "unit": "nr",
-    "quantity": 200.0,
-    "unit_rate": 2000.0,
+    "quantity": 180.0,
+    "unit_rate": 650.0,
     "section": "Electrical"
   },
   {
     "item_code": "BOQ-21",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 21",
+    "description": "Recessed 18W LED downlights and stairwell emergency lighting points with wiring",
     "unit": "nr",
-    "quantity": 210.0,
-    "unit_rate": 2100.0,
+    "quantity": 240.0,
+    "unit_rate": 480.0,
     "section": "Electrical"
   },
   {
     "item_code": "BOQ-22",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 22",
-    "unit": "nr",
-    "quantity": 220.0,
-    "unit_rate": 2200.0,
-    "section": "Electrical"
+    "description": "PN20 PPR potable water supply piping, isolation valves, and roof header distribution",
+    "unit": "m",
+    "quantity": 640.0,
+    "unit_rate": 240.0,
+    "section": "Plumbing"
   },
   {
     "item_code": "BOQ-23",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 23",
-    "unit": "nr",
-    "quantity": 230.0,
-    "unit_rate": 2300.0,
-    "section": "Electrical"
+    "description": "uPVC Class 5 soil and waste drainage risers, floor traps, and inspection chambers",
+    "unit": "m",
+    "quantity": 480.0,
+    "unit_rate": 310.0,
+    "section": "Plumbing"
   },
   {
     "item_code": "BOQ-24",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 24",
+    "description": "Insulated copper refrigerant pre-piping, condensate drain, and brackets for split AC units",
     "unit": "nr",
-    "quantity": 240.0,
-    "unit_rate": 2400.0,
-    "section": "Electrical"
+    "quantity": 20.0,
+    "unit_rate": 4200.0,
+    "section": "HVAC"
   },
   {
     "item_code": "BOQ-25",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 25",
-    "unit": "nr",
-    "quantity": 250.0,
-    "unit_rate": 2500.0,
-    "section": "Electrical"
+    "description": "Apartment bathroom and kitchen sanitaryware package (WC, basin, shower mixer, sink)",
+    "unit": "set",
+    "quantity": 20.0,
+    "unit_rate": 16500.0,
+    "section": "Plumbing"
   },
   {
     "item_code": "BOQ-26",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 26",
+    "description": "Basement fire booster pump \u2014 single electric pump only (no diesel standby or jockey pump)",
     "unit": "nr",
-    "quantity": 260.0,
-    "unit_rate": 2600.0,
-    "section": "Electrical"
+    "quantity": 1.0,
+    "unit_rate": 95000.0,
+    "section": "Fire Protection"
   },
   {
     "item_code": "BOQ-27",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 27",
+    "description": "Fire hose reel cabinets (30 m hose) and addressable smoke detectors across all floors",
     "unit": "nr",
-    "quantity": 270.0,
-    "unit_rate": 2700.0,
-    "section": "Electrical"
+    "quantity": 36.0,
+    "unit_rate": 5800.0,
+    "section": "Fire Protection"
   },
   {
     "item_code": "BOQ-28",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 28",
-    "unit": "nr",
-    "quantity": 280.0,
-    "unit_rate": 2800.0,
-    "section": "Electrical"
+    "description": "60 mm interlocking concrete pavers on compacted sand bed for walkways and parking bays",
+    "unit": "m2",
+    "quantity": 340.0,
+    "unit_rate": 360.0,
+    "section": "External Works"
   },
   {
     "item_code": "BOQ-29",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 29",
-    "unit": "nr",
-    "quantity": 290.0,
-    "unit_rate": 2900.0,
-    "section": "Electrical"
+    "description": "Precast concrete kerbstones (150x300 mm) on concrete haunching along driveway",
+    "unit": "m",
+    "quantity": 120.0,
+    "unit_rate": 290.0,
+    "section": "External Works"
   },
   {
     "item_code": "BOQ-30",
     "project_id": "seed-project-01",
-    "description": "Synthetic work item 30",
-    "unit": "nr",
-    "quantity": 300.0,
-    "unit_rate": 3000.0,
-    "section": "Electrical"
+    "description": "2.2 m masonry perimeter boundary wall with plaster, paint, and steel vehicular gate",
+    "unit": "m",
+    "quantity": 85.0,
+    "unit_rate": 2400.0,
+    "section": "External Works"
   }
 ]

@@ -2,160 +2,192 @@
   {
     "clause_id": "Clause-1.1",
     "project_id": "seed-project-01",
-    "title": "Work package 1",
-    "text": "Work package 1 covers construction quantities and specifications.",
+    "title": "General Scope of Works",
+    "text": "The Contractor shall execute and complete all structural concrete, masonry blockwork, plastering, waterproofing, architectural finishes, electrical, plumbing, HVAC, fire protection, and external site works for New Cairo Residential Building Block B (Basement, Ground, 5 Typical Floors, and Roof) in accordance with the Contract Drawings, Technical Specifications, and BOQ.",
     "page_num": 1,
     "required_evidence_hints": []
   },
   {
     "clause_id": "Clause-2.1",
     "project_id": "seed-project-01",
-    "title": "Work package 2",
-    "text": "Work package 2 covers construction quantities and specifications.",
+    "title": "Substructure and Structural Concrete Works",
+    "text": "Excavation, C15 blinding, and Grade C35 reinforced concrete for the raft foundation, retaining walls, columns, beams, and suspended slabs shall be executed with Grade B500B deformed steel reinforcement. Concrete cube test and steel reinforcement inspection records are mandatory prior to every pour and for any additional structural concrete claim.",
     "page_num": 2,
-    "required_evidence_hints": []
+    "required_evidence_hints": [
+      "inspection_record"
+    ]
   },
   {
     "clause_id": "Clause-3.1",
     "project_id": "seed-project-01",
-    "title": "Work package 3",
-    "text": "Work package 3 covers construction quantities and specifications.",
+    "title": "Masonry and Internal Partition Blockwork",
+    "text": "External perimeter walls shall be built with 250 mm hollow cement blocks and internal apartment partitions with 120 mm cement blocks laid in 1:4 cement-sand mortar, complete with galvanized wall ties and reinforced precast lintels over all door and window openings.",
     "page_num": 3,
     "required_evidence_hints": []
   },
   {
     "clause_id": "Clause-4.1",
     "project_id": "seed-project-01",
-    "title": "Work package 4",
-    "text": "Work package 4 covers construction quantities and specifications.",
+    "title": "Internal and External Cement-Sand Plastering",
+    "text": "All internal masonry walls and concrete soffits shall receive a spatter dash coat followed by 20 mm cement-sand plaster finished plumb and true. External facades shall receive 20 mm plaster with corner beads. Any plastering quantity exceeding BOQ allowances requires a joint measurement sheet signed on site.",
     "page_num": 4,
-    "required_evidence_hints": []
+    "required_evidence_hints": [
+      "measurement_sheet"
+    ]
   },
   {
     "clause_id": "Clause-5.1",
     "project_id": "seed-project-01",
-    "title": "Work package 5",
-    "text": "Work package 5 covers construction quantities and specifications.",
+    "title": "Roof Waterproofing and Thermal Insulation",
+    "text": "The main roof slab (420 m2) shall be waterproofed with two cross-laid layers of 4 mm APP-modified bituminous torch-on membrane over primer, topped with 50 mm extruded polystyrene (XPS) rigid thermal insulation boards, separation fleece, and sloped protective screed. Wet areas shall receive two coats of cementitious waterproofing. Flood-test inspection records and site photos are required before screed placement.",
     "page_num": 5,
-    "required_evidence_hints": []
+    "required_evidence_hints": [
+      "inspection_record",
+      "photo"
+    ]
   },
   {
     "clause_id": "Clause-6.1",
     "project_id": "seed-project-01",
-    "title": "Work package 6",
-    "text": "Work package 6 covers construction quantities and specifications.",
+    "title": "Porcelain and Ceramic Floor and Wall Tiling",
+    "text": "All apartment living rooms, bedrooms, and internal corridors across Floors 1 to 5 shall be paved with 600x600 mm matte porcelain flooring laid over cement-sand mortar bed, with a Contract Drawing floor tiling scope of 1,450 m2. Bathrooms and kitchens shall receive 300x600 mm glazed ceramic wall tiles. Any area adjustment requires a joint site measurement sheet.",
     "page_num": 6,
-    "required_evidence_hints": []
+    "required_evidence_hints": [
+      "measurement_sheet"
+    ]
   },
   {
     "clause_id": "Clause-7.1",
     "project_id": "seed-project-01",
-    "title": "Work package 7",
-    "text": "Work package 7 covers construction quantities and specifications.",
+    "title": "Internal Emulsion and External Textured Painting",
+    "text": "All plastered internal walls and ceilings shall receive one coat of alkali-resistant primer, two putty skim coats, and two finish coats of washable matte acrylic emulsion paint. External plastered facades shall receive acrylic textured exterior coating over primer.",
     "page_num": 7,
     "required_evidence_hints": []
   },
   {
     "clause_id": "Clause-8.1",
     "project_id": "seed-project-01",
-    "title": "Work package 8",
-    "text": "Work package 8 covers construction quantities and specifications.",
+    "title": "Aluminum Windows and Balcony Sliding Doors",
+    "text": "All exterior apartment windows and balcony sliding doors (280 m2 total opening area) shall use thermally broken powder-coated aluminum profiles glazed with 24 mm double-glazed Low-E insulated glass units (6+12+6 mm) with EPDM weather seals to comply with residential energy-code standards. Material submittal and frame installation inspection records are required.",
     "page_num": 8,
-    "required_evidence_hints": []
+    "required_evidence_hints": [
+      "inspection_record"
+    ]
   },
   {
     "clause_id": "Clause-9.1",
     "project_id": "seed-project-01",
-    "title": "Work package 9",
-    "text": "Work package 9 covers construction quantities and specifications.",
+    "title": "Apartment Entrance and Internal Timber Doors",
+    "text": "Each of the 10 apartments shall be fitted with one 60-minute fire-rated solid-core oak-veneered main entrance door with mortise lockset, closer, and optical viewer, together with flush HDF internal bedroom and bathroom doors complete with stainless steel ironmongery.",
     "page_num": 9,
     "required_evidence_hints": []
   },
   {
     "clause_id": "Clause-10.1",
     "project_id": "seed-project-01",
-    "title": "Work package 10",
-    "text": "Work package 10 covers construction quantities and specifications.",
+    "title": "Electrical Power Distribution, Sockets, and Lighting",
+    "text": "Electrical scope includes the basement 400A Main Distribution Board (MDB), 10 apartment 63A sub-distribution boards, concealed heavy-gauge PVC conduits, copper wiring, 18 twin 16A power sockets per apartment (180 points total), and 240 recessed LED luminaires. Concealed conduits and additional socket points must be documented with pre-plaster photos and an inspection record.",
     "page_num": 10,
-    "required_evidence_hints": []
+    "required_evidence_hints": [
+      "photo",
+      "inspection_record"
+    ]
   },
   {
     "clause_id": "Clause-11.1",
     "project_id": "seed-project-01",
-    "title": "Work package 11",
-    "text": "Work package 11 covers construction quantities and specifications.",
+    "title": "Plumbing, Potable Water Supply, and Drainage",
+    "text": "Potable water risers and apartment distribution lines shall be PN20 polypropylene (PPR) pipes hydrostatically tested to 10 bar for 2 hours. Soil and waste stacks shall be uPVC Class 5 pipes connected to ground inspection chambers. Sanitaryware packages shall be installed in all 20 wet rooms. Pressure-test inspection records are required before concealing pipework.",
     "page_num": 11,
-    "required_evidence_hints": []
+    "required_evidence_hints": [
+      "inspection_record"
+    ]
   },
   {
     "clause_id": "Clause-12.1",
     "project_id": "seed-project-01",
-    "title": "Work package 12",
-    "text": "Work package 12 covers construction quantities and specifications.",
+    "title": "HVAC Split Pre-Piping and Rooftop Solar Water Heaters",
+    "text": "The Contractor shall install insulated copper refrigerant pre-piping, condensate drain lines, and outdoor brackets for 20 apartment AC locations. In addition, the Contract Technical Schedule includes supplying and installing 10 rooftop solar water heating collectors (200 L storage tank per apartment) integrated with the domestic hot water risers.",
     "page_num": 12,
     "required_evidence_hints": []
   },
   {
     "clause_id": "Clause-13.1",
     "project_id": "seed-project-01",
-    "title": "Work package 13",
-    "text": "Work package 13 covers construction quantities and specifications.",
+    "title": "Fire-Fighting Booster Pump Set and Fire Alarm",
+    "text": "The fire-protection installation shall include hose reel cabinets on each floor, addressable smoke detectors, and a complete UL/FM-listed basement fire-fighting booster pump assembly comprising one electric duty pump, one diesel standby pump, and one jockey pump with controller panel. Civil Defense commissioning inspection records are required.",
     "page_num": 13,
-    "required_evidence_hints": []
+    "required_evidence_hints": [
+      "inspection_record"
+    ]
   },
   {
     "clause_id": "Clause-14.1",
     "project_id": "seed-project-01",
-    "title": "Work package 14",
-    "text": "Work package 14 covers construction quantities and specifications.",
+    "title": "Passenger Elevator Supply and Installation",
+    "text": "The Contract Scope includes furnishing, installing, testing, and commissioning one 8-passenger (630 kg) machine-room-less (MRL) electric passenger elevator serving Basement, Ground, and Floors 1 to 5, including stainless steel cabin finishes, landing doors, safety gear, and third-party load-test inspection record.",
     "page_num": 14,
-    "required_evidence_hints": []
+    "required_evidence_hints": [
+      "inspection_record"
+    ]
   },
   {
     "clause_id": "Clause-15.1",
     "project_id": "seed-project-01",
-    "title": "Work package 15",
-    "text": "Work package 15 covers construction quantities and specifications.",
+    "title": "External Paving, Kerbstones, and Perimeter Boundary Wall",
+    "text": "External site works around Block B cover compacted sub-base, 60 mm interlocking concrete pavers for pedestrian walkways and parking bays, 150x300 mm precast concrete kerbstones on concrete haunching, and an 85 m plastered masonry perimeter boundary wall with steel vehicular gate. Extra external areas must be confirmed via a joint measurement sheet.",
     "page_num": 15,
-    "required_evidence_hints": []
+    "required_evidence_hints": [
+      "measurement_sheet"
+    ]
   },
   {
     "clause_id": "Clause-16.1",
     "project_id": "seed-project-01",
-    "title": "Work package 16",
-    "text": "Work package 16 covers construction quantities and specifications.",
+    "title": "Underground Storm-Water Retention Tank",
+    "text": "Under the civil drainage specification, the Contractor shall excavate, cast, waterproof, and connect a 25 m3 reinforced concrete underground storm-water retention tank with dual submersible pumps beneath the front courtyard, verified by a joint measurement sheet and waterproofing inspection record.",
     "page_num": 16,
-    "required_evidence_hints": []
+    "required_evidence_hints": [
+      "measurement_sheet",
+      "inspection_record"
+    ]
   },
   {
     "clause_id": "Clause-17.1",
     "project_id": "seed-project-01",
-    "title": "Work package 17",
-    "text": "Work package 17 covers construction quantities and specifications.",
+    "title": "Procedural Rule: Photographic Evidence and Site Diary",
+    "text": "Procedural requirement only (does not alter contracted scope or BOQ quantities): before closing any concealed work or submitting a variation notification, the Site Engineer shall attach dated site photographs showing the location and progress of work.",
     "page_num": 17,
-    "required_evidence_hints": []
+    "required_evidence_hints": [
+      "photo"
+    ]
   },
   {
     "clause_id": "Clause-18.1",
     "project_id": "seed-project-01",
-    "title": "Work package 18",
-    "text": "Work package 18 covers construction quantities and specifications.",
+    "title": "Procedural Rule: Joint Measurement and Concealed Inspection",
+    "text": "Procedural requirement only (not a scope or quantity conflict): every re-measurable addition, excavation overrun, or concealed MEP addition must be accompanied by a signed joint measurement sheet and consultant inspection record before commercial assessment.",
     "page_num": 18,
-    "required_evidence_hints": []
+    "required_evidence_hints": [
+      "measurement_sheet",
+      "inspection_record"
+    ]
   },
   {
     "clause_id": "Clause-19.1",
     "project_id": "seed-project-01",
-    "title": "Work package 19",
-    "text": "Work package 19 covers construction quantities and specifications.",
+    "title": "Procedural Rule: Variation Valuation and Review",
+    "text": "Procedural requirement only (not a scope conflict): verified additions beyond the BOQ shall be assessed using analogous BOQ unit rates or substantiated daywork measurement sheets. Quantity Surveyor review and Project Manager approval are required before any variation request is issued to the Client.",
     "page_num": 19,
-    "required_evidence_hints": []
+    "required_evidence_hints": [
+      "measurement_sheet"
+    ]
   },
   {
     "clause_id": "Clause-20.1",
     "project_id": "seed-project-01",
-    "title": "Written notice",
-    "text": "Written variation notice is required.",
+    "title": "Procedural Rule: Written Variation Notice",
+    "text": "Procedural requirement only (does not conflict with BOQ scope): any instruction from the Client or Consultant that may constitute extra work requires a written variation notice within 7 calendar days. A verbal instruction missing written confirmation is flagged with a warning so the drafted variation request can be used to obtain formal written confirmation.",
     "page_num": 20,
     "required_evidence_hints": [
       "written_instruction"
