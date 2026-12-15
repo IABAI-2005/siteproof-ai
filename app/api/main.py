@@ -8,6 +8,7 @@ from fastapi import FastAPI
 
 from app.api.routes.cases import router as cases_router
 from app.api.routes.projects import router as projects_router
+from app.api.routes.reminders import router as reminders_router
 from app.db.repository import Repository
 from app.domain.models import BOQItem, ContractClause, Project
 from app.ingestion.indexer import index_project
@@ -47,6 +48,7 @@ def create_app(
     application.state.chroma_path = chroma_path
     application.include_router(projects_router, prefix="/api")
     application.include_router(cases_router, prefix="/api")
+    application.include_router(reminders_router, prefix="/api")
     return application
 
 

@@ -430,6 +430,59 @@ def test_projects_api_rejects_invalid_boq_mapping_atomically_and_indexes_unnumbe
         repository.connection.close()
 
 
+def test_reminders_api_check_and_list(tmp_path):
+    repository = Repository(connect(tmp_path / "reminders.db"))
+    try:
+        from app.api.main import ensure_seed_project
+
+        ensure_seed_project(repository, chroma_path=str(tmp_path / "chroma"))
+
+        class StubInstruction:
+            def extract(self, text, modality):
+                return InstructionRecord(
+                    work="Kerb work", requested_quantity=15, installed_quantity=15,
+                    boq_quantity=10, location="Floor 1", requester="Eng. A", form=InstructionForm.WRITTEN,
+                    field_confidences={field: 0.95 for field in ("work", "requested_quantity", "installed_quantity", "boq_quantity", "location", "requester", "form")},
+                )
+
+        class StubScope:
+            def assess(self, project_id, case_id, instruction):
+                return ScopeAssessment(
+                    scope_label=ScopeLabel.POSSIBLY_ADDITIONAL, confidence=0.9, rationale="Exceeds BOQ.",
+                    cited_clause_ids=["Clause-1.1"], cited_boq_ids=["BOQ-01"],
+                ), [
+                    EvidenceItem(evidence_id=eid, case_id=case_id, name=eid, source="test", status=EvidenceStatus.PRESENT)
+                    for eid in ("requester_identity", "installed_quantity", "photo", "written_instruction")
+                ]
+
+        service = CoordinatorService(repository, StubInstruction(), StubScope())
+        client = TestClient(create_app(service, repository=repository))
+
+        case_id = client.post("/api/cases", json={
+            "project_id": "seed-project-01", "actor_role": "SITE_ENGINEER", "modality": "TEXT", "raw_text": "kerb",
+        }).json()["case"]["case_id"]
+        client.post(f"/api/cases/{case_id}/qs-action", json={"actor_role": "QS", "action": "APPROVE_TO_PM"})
+        client.post(f"/api/cases/{case_id}/pm-action", json={"actor_role": "PM", "action": "APPROVE_AND_SUBMIT"})
+
+        # Unsent SUBMITTED case must NOT fire reminders even at +10 days
+        unsent = client.post("/api/reminders/check", json={"project_id": "seed-project-01", "simulated_days_offset": 10})
+        assert unsent.status_code == 200
+        assert unsent.json() == []
+
+        client.post(f"/api/cases/{case_id}/mark-sent", json={"actor_role": "PM"})
+        fired = client.post("/api/reminders/check", json={"project_id": "seed-project-01", "simulated_days_offset": 6})
+        assert fired.status_code == 200
+        assert len(fired.json()) == 1
+        assert fired.json()[0]["target_status"] == "AWAITING_CLIENT"
+
+        listed = client.get("/api/reminders", params={"project_id": "seed-project-01"})
+        assert listed.status_code == 200
+        assert len(listed.json()) == 1
+        assert listed.json()[0]["case_id"] == case_id
+    finally:
+        repository.connection.close()
+
+
 def test_case_walkthrough_exports_sends_and_reopens_revised_draft():
     repository = Repository(connect(":memory:"))
     repository.save_project(Project(project_id="P-1", name="Test"))
