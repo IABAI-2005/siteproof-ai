@@ -178,6 +178,72 @@ def test_local_adapters_whisper_and_embedder(monkeypatch):
     assert embedder.embed(["clause 1", "boq"]) == [[8.0, 1.0], [3.0, 1.0]]
 
 
+def test_cases_us1_bootstrap_seed_hook_and_case_endpoints(tmp_path):
+    from app.api.main import ensure_seed_project
+
+    repository = Repository(connect(tmp_path / "app.db"))
+    try:
+        ensure_seed_project(repository, chroma_path=str(tmp_path / "chroma"))
+        # Calling twice must remain idempotent
+        ensure_seed_project(repository, chroma_path=str(tmp_path / "chroma"))
+        assert repository.get_project("seed-project-01") is not None
+        assert repository.count("clauses") == 20
+        assert repository.count("boq_items") == 30
+
+        class StubInstruction:
+            def extract(self, text, modality):
+                return InstructionRecord(
+                    work="Synthetic work item 1", requested_quantity=15, installed_quantity=None,
+                    boq_quantity=10, location="Floor 1", requester="Unknown", form=InstructionForm.WRITTEN,
+                    field_confidences={"work": 0.95, "requested_quantity": 0.95, "boq_quantity": 0.95, "location": 0.95, "requester": 0.2},
+                    missing_fields=["requester", "installed_quantity"],
+                )
+
+        class StubScope:
+            def assess(self, project_id, case_id, instruction):
+                ready = instruction.installed_quantity is not None and instruction.requester != "Unknown"
+                label = ScopeLabel.POSSIBLY_ADDITIONAL if ready else ScopeLabel.INSUFFICIENT_INFO
+                evidence = [
+                    EvidenceItem(
+                        evidence_id=eid, case_id=case_id, name=eid, source="test",
+                        status=EvidenceStatus.PRESENT if (ready or eid in {"photo", "written_instruction"}) else EvidenceStatus.MISSING,
+                    )
+                    for eid in ("requester_identity", "installed_quantity", "photo", "written_instruction")
+                ]
+                return ScopeAssessment(
+                    scope_label=label, confidence=0.9 if ready else 0.4, rationale="Assessed against seed project.",
+                    cited_clause_ids=["Clause-1.1"], cited_boq_ids=["BOQ-01"],
+                ), evidence
+
+        service = CoordinatorService(repository, StubInstruction(), StubScope())
+        app = create_app(service, repository=repository, seed_on_startup=True, chroma_path=str(tmp_path / "chroma"))
+        with TestClient(app) as client:
+            created = client.post("/api/cases", json={
+                "project_id": "seed-project-01", "actor_role": "SITE_ENGINEER", "modality": "TEXT",
+                "raw_text": "Need 15 units of synthetic work item 1 on Floor 1.",
+            })
+            assert created.status_code == 200
+            case_id = created.json()["case"]["case_id"]
+            assert created.json()["case"]["status"] == "NEEDS_INFO"
+
+            listed = client.get("/api/cases", params={"project_id": "seed-project-01"})
+            assert listed.status_code == 200
+            assert [item["case"]["case_id"] for item in listed.json()] == [case_id]
+
+            updated = client.post(f"/api/cases/{case_id}/needs-info", json={
+                "actor_role": "SITE_ENGINEER", "structured_updates": {"requester": "Eng. A", "installed_quantity": 15},
+            })
+            assert updated.status_code == 200
+            assert updated.json()["case"]["status"] == "UNDER_REVIEW"
+
+            fetched = client.get(f"/api/cases/{case_id}")
+            assert fetched.status_code == 200
+            assert fetched.json()["case"]["case_id"] == case_id
+            assert fetched.json()["draft"] is not None
+    finally:
+        repository.connection.close()
+
+
 def test_case_walkthrough_exports_sends_and_reopens_revised_draft():
     repository = Repository(connect(":memory:"))
     repository.save_project(Project(project_id="P-1", name="Test"))
