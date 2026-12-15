@@ -4,6 +4,14 @@ Decision-support workflow for construction site instructions, contract/BOQ scope
 
 > **Decision-support only:** generated drafts explicitly state no legal interpretation and no monetary approval.
 
+## Run it
+
+1. Copy `.env.example` to `.env` and set `LLM_MODEL` and `LLM_API_KEY`.
+2. Start both FastAPI and Streamlit (auto-seeding the sample project) with `.\run.ps1`.
+3. Open the Streamlit UI at `http://localhost:8501`.
+4. Open the FastAPI docs at `http://127.0.0.1:8000/docs`.
+5. Stop both background servers anytime with `.\stop.ps1`.
+
 ## Prerequisites & Setup
 
 - Python `>=3.11` (see `pyproject.toml`)
