@@ -312,15 +312,15 @@ def test_run_eval_dry_runs_dev_and_test_splits_end_to_end_and_emits_json_artifac
         )
 
     assert dev_summary["split"] == "dev"
-    assert dev_summary["case_count"] == 6
+    assert dev_summary["case_count"] == 7
     assert test_summary["split"] == "test"
-    assert test_summary["case_count"] == 20
+    assert test_summary["case_count"] == 26
     assert set(dev_summary["case_ids"]).isdisjoint(set(test_summary["case_ids"]))
 
-    assert len(submit_calls) == 26
+    assert len(submit_calls) == 33
     assert len(needs_info_calls) > 0
 
-    for split, expected_count in (("dev", 6), ("test", 20)):
+    for split, expected_count in (("dev", 7), ("test", 26)):
         summary_path = output_dir / split / "summary.json"
         assert summary_path.is_file()
         loaded = json.loads(summary_path.read_text(encoding="utf-8"))
@@ -442,7 +442,7 @@ def test_run_eval_dry_warm_cache_makes_zero_live_calls_and_offline_mode_enforces
             settings=settings,
         )
     assert offline_summary["offline"] is True
-    assert offline_summary["case_count"] == 6
+    assert offline_summary["case_count"] == 7
     assert (out_offline / "dev" / "summary.json").is_file()
 
 
@@ -492,7 +492,7 @@ def test_run_eval_dry_dev_threshold_sweep_and_test_leakage_guard(tmp_path):
     assert (output_dir / "dev" / "summary.json").is_file()
     for label in ("0.65", "0.75", "0.85"):
         assert (output_dir / "dev" / f"threshold_{label}" / "summary.json").is_file()
-        assert len(list((output_dir / "dev" / f"threshold_{label}" / "cases").glob("*.json"))) == 6
+        assert len(list((output_dir / "dev" / f"threshold_{label}" / "cases").glob("*.json"))) == 7
 
 
 def test_run_eval_dry_records_coordinator_blocked_citations_without_crashing(tmp_path):

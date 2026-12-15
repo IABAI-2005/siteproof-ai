@@ -209,7 +209,7 @@ def test_e2e_run_eval_dry_warm_cache_and_offline_isolation(tmp_path):
         llm_client=E2EFakeLLM(),
         settings=settings,
     )
-    assert warm["case_count"] == 6
+    assert warm["case_count"] == 7
     assert (out_warm / "dev" / "summary.json").is_file()
 
     offline = run_evaluation(
@@ -221,6 +221,6 @@ def test_e2e_run_eval_dry_warm_cache_and_offline_isolation(tmp_path):
         settings=settings,
     )
     assert offline["offline"] is True
-    assert offline["case_count"] == 6
+    assert offline["case_count"] == 7
     summary_disk = json.loads((out_offline / "dev" / "summary.json").read_text(encoding="utf-8"))
     assert set(summary_disk["systems"]) == {"full_final", "full_first_turn", "single_prompt", "fixed_no_loop"}
