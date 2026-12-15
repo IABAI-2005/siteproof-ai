@@ -228,7 +228,7 @@ def render_app(api_client: SiteProofAPIClient | None = None) -> None:
 
     brand_slot = st.sidebar.empty()
 
-    current_lang = normalize_lang(st.session_state.get("sp_lang", "en"))
+    current_lang = normalize_lang(st.session_state.get("ui_language") or st.session_state.get("sp_lang", "en"))
     selected_lang = st.sidebar.segmented_control(
         t("language_label", current_lang),
         ["en", "ar"],
