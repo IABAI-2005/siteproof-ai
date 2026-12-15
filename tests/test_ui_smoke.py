@@ -150,3 +150,30 @@ def test_qs_view_queue_filtering_override_and_waiver_payloads():
         "waive_evidence_ids": ["photo"],
         "reason": "Photo unavailable after 3 rounds",
     }
+
+
+def test_pm_view_queue_filtering_and_action_payloads():
+    from ui.views.pm_view import (
+        build_client_response_payload,
+        build_pm_action_payload,
+        can_download_exports,
+        filter_pm_queue,
+    )
+
+    cases = [
+        {"case": {"case_id": "C-1", "status": "PM_APPROVAL"}},
+        {"case": {"case_id": "C-2", "status": "UNDER_REVIEW"}},
+        {"case": {"case_id": "C-3", "status": "SUBMITTED"}},
+    ]
+    assert [c["case"]["case_id"] for c in filter_pm_queue(cases)] == ["C-1"]
+    assert can_download_exports({"status": "PM_APPROVAL"}) is False
+    assert can_download_exports({"status": "SUBMITTED"}) is True
+    assert can_download_exports({"status": "AWAITING_CLIENT"}) is True
+
+    assert build_pm_action_payload("APPROVE_AND_SUBMIT") == {"actor_role": "PM", "action": "APPROVE_AND_SUBMIT"}
+    assert build_client_response_payload("Revised", reopen_for_revision=True, notes="Revise qty") == {
+        "actor_role": "PM",
+        "outcome": "Revised",
+        "reopen_for_revision": True,
+        "notes": "Revise qty",
+    }
