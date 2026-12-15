@@ -82,6 +82,14 @@ class Repository:
         rows = self.connection.execute("SELECT payload FROM variation_drafts WHERE case_id=? ORDER BY version", (case_id,)).fetchall()
         return [VariationDraft.model_validate_json(row["payload"]) for row in rows]
 
+    def list_messages(self, case_id: str) -> list[AgentMessage]:
+        rows = self.connection.execute("SELECT payload FROM agent_messages WHERE case_id=? ORDER BY rowid", (case_id,)).fetchall()
+        return [AgentMessage.model_validate_json(row["payload"]) for row in rows]
+
+    def list_audits(self, case_id: str) -> list[AuditEvent]:
+        rows = self.connection.execute("SELECT payload FROM audit_events WHERE case_id=? ORDER BY rowid", (case_id,)).fetchall()
+        return [AuditEvent.model_validate_json(row["payload"]) for row in rows]
+
     def list_cases(self, project_id: str | None = None) -> list[CaseRecord]:
         rows = self.connection.execute("SELECT payload FROM cases ORDER BY rowid").fetchall()
         cases = [CaseRecord.model_validate_json(row["payload"]) for row in rows]

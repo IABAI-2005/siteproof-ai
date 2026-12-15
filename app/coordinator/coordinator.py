@@ -190,7 +190,12 @@ class CoordinatorService:
     def get_case(self, case_id: str) -> dict:
         if case_id not in self._states:
             raise KeyError(f"Unknown case: {case_id}")
-        return {**self._detail(case_id), "drafts": self.repository.list_drafts(case_id)}
+        return {
+            **self._detail(case_id),
+            "drafts": self.repository.list_drafts(case_id),
+            "messages": self.repository.list_messages(case_id),
+            "audit_events": self.repository.list_audits(case_id),
+        }
 
     def list_cases(self, project_id: str | None = None) -> list[dict]:
         return [
