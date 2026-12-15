@@ -523,3 +523,46 @@ def test_us5_pm_client_gates_return_exports_and_outcomes():
     )
     assert reopened["case"].status is CaseStatus.UNDER_REVIEW
     assert [draft.version for draft in reopened["drafts"]] == [1, 2]
+
+
+def test_reminders_reflex_fires_for_needs_info_and_sent_client_only_and_deduplicates():
+    from app.coordinator.reminders import check_reminders
+
+    needs_info_scope = ScopeAssessment(
+        scope_label=ScopeLabel.INSUFFICIENT_INFO, confidence=0.4, rationale="Missing facts.",
+    )
+    service_ni, repository, _ = _coordinator_setup(scope=needs_info_scope)
+    ni_case = service_ni.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="need info")["case"]
+
+    # Reuse the same repository for SUBMITTED (unsent) and AWAITING_CLIENT (sent) cases
+    ready_service, _, _ = _coordinator_setup()
+    ready_service.repository = repository
+    submitted_id = ready_service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="submitted unsent")["case"].case_id
+    ready_service.qs_review_action(submitted_id, UserRole.QS, "APPROVE_TO_PM")
+    ready_service.pm_review_action(submitted_id, UserRole.PM, "APPROVE_AND_SUBMIT")
+
+    sent_id = ready_service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="sent to client")["case"].case_id
+    ready_service.qs_review_action(sent_id, UserRole.QS, "APPROVE_TO_PM")
+    ready_service.pm_review_action(sent_id, UserRole.PM, "APPROVE_AND_SUBMIT")
+    ready_service.mark_sent_to_client(sent_id, UserRole.PM)
+
+    # At +0 days, no reminders should fire
+    assert check_reminders(repository, simulated_days_offset=0) == []
+
+    # At +6 days, NEEDS_INFO and AWAITING_CLIENT fire; SUBMITTED (unsent) must NOT fire
+    fired = check_reminders(repository, simulated_days_offset=6)
+    assert {(r.case_id, r.target_status) for r in fired} == {
+        (ni_case.case_id, CaseStatus.NEEDS_INFO),
+        (sent_id, CaseStatus.AWAITING_CLIENT),
+    }
+    assert all(r.days_elapsed >= 6 for r in fired)
+
+    # Re-running must deduplicate (0 new reminders) and audit events must be logged
+    assert check_reminders(repository, simulated_days_offset=7) == []
+    reminder_audits = [
+        AuditEvent.model_validate_json(row["payload"])
+        for row in repository.connection.execute("SELECT payload FROM audit_events").fetchall()
+        if AuditEvent.model_validate_json(row["payload"]).action == "reminder_triggered"
+    ]
+    assert len(reminder_audits) == 2
+    assert len(repository.list_reminders("P-1")) == 2

@@ -131,7 +131,7 @@ description: "Task list for SiteProof AI implementation organized by user story 
 
 **Independent Test**: Trigger `check_reminders(simulated_days_offset=6)` on cases in `NEEDS_INFO`, `SUBMITTED` (unsent), and `AWAITING_CLIENT` (`Mark Sent to Client` done); verify reminders fire for `NEEDS_INFO` and `AWAITING_CLIENT` only and never duplicate unlogged alerts.
 
-- [ ] T037 [P] [US7] [Track 1 — Mohamed Khafagy] Implement reflex reminder evaluator `check_reminders` (`NEEDS_INFO` & `AWAITING_CLIENT` post-`client_sent_at`, deduplication, `AuditEvent` logging) in `app/coordinator/reminders.py` and unit tests in `tests/test_domain_and_db.py` (depends on T007, T033; verify: `pytest tests/test_domain_and_db.py -k reminders`)
+- [X] T037 [P] [US7] [Track 1 — Mohamed Khafagy] Implement reflex reminder evaluator `check_reminders` (`NEEDS_INFO` & `AWAITING_CLIENT` post-`client_sent_at`, deduplication, `AuditEvent` logging) in `app/coordinator/reminders.py` and unit tests in `tests/test_domain_and_db.py` (depends on T007, T033; verify: `pytest tests/test_domain_and_db.py -k reminders`)
 - [ ] T038 [US7] [Track 2 — Ismail Ahmed] Implement `POST /api/reminders/check` and `GET /api/reminders` in `app/api/routes/reminders.py` and route tests in `tests/test_providers_and_api.py` (depends on T025, T037; verify: `pytest tests/test_providers_and_api.py -k reminders`)
 
 ---

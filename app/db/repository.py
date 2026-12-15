@@ -82,6 +82,21 @@ class Repository:
         rows = self.connection.execute("SELECT payload FROM variation_drafts WHERE case_id=? ORDER BY version", (case_id,)).fetchall()
         return [VariationDraft.model_validate_json(row["payload"]) for row in rows]
 
+    def list_cases(self, project_id: str | None = None) -> list[CaseRecord]:
+        rows = self.connection.execute("SELECT payload FROM cases ORDER BY rowid").fetchall()
+        cases = [CaseRecord.model_validate_json(row["payload"]) for row in rows]
+        if project_id is None:
+            return cases
+        return [case for case in cases if case.project_id == project_id]
+
+    def list_reminders(self, project_id: str | None = None) -> list[ReminderRecord]:
+        rows = self.connection.execute("SELECT payload FROM reminders ORDER BY rowid").fetchall()
+        reminders = [ReminderRecord.model_validate_json(row["payload"]) for row in rows]
+        if project_id is None:
+            return reminders
+        project_case_ids = {case.case_id for case in self.list_cases(project_id)}
+        return [reminder for reminder in reminders if reminder.case_id in project_case_ids]
+
     def count(self, table: str) -> int:
         if table not in {"projects", "clauses", "boq_items", "cases", "variation_drafts", "evidence_items", "agent_messages", "audit_events", "reminders"}:
             raise ValueError("unsupported table")

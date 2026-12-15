@@ -554,3 +554,10 @@ class CoordinatorService:
         self._persist_state(updated, state["instruction"], state["scope"], state["evidence"], draft)
         self._save_audit(case_id, actor_role, "record_client_response", from_status=case.status, to_status=target, reason=notes)
         return {**self._detail(case_id), "drafts": self.repository.list_drafts(case_id)}
+
+    def check_reminders(self, project_id: str | None = None, simulated_days_offset: int = 0):
+        from app.coordinator.reminders import check_reminders as evaluate_reminders
+
+        return evaluate_reminders(
+            self.repository, project_id=project_id, simulated_days_offset=simulated_days_offset,
+        )
