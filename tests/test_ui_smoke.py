@@ -295,6 +295,7 @@ def test_streamlit_apptest_bilingual_toggle_switches_to_arabic_rtl():
     ar_css = build_stylesheet("ar")
     assert "direction: rtl;" in ar_css
     assert "transform-origin: right center;" in ar_css
+    assert ".st-key-selected_project_id input[role=\"combobox\"]" in ar_css
 
 
 def test_theme_status_pills_confidence_bars_and_no_looping_animations():

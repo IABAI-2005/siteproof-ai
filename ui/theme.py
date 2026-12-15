@@ -304,10 +304,15 @@ def build_stylesheet(lang: str = "en") -> str:
             justify-content: flex-start;
             width: 100%;
         }
+        .st-key-selected_project_id [role="group"],
+        .st-key-selected_project_id input[role="combobox"],
+        [data-testid="stSidebar"] [data-testid="stSelectbox"] [role="group"],
+        [data-testid="stSidebar"] [data-testid="stSelectbox"] input[role="combobox"],
         [data-testid="stSidebar"] [data-baseweb="select"],
         [data-testid="stSidebar"] [data-baseweb="select"] * {
             direction: ltr !important;
             text-align: left !important;
+            text-overflow: ellipsis;
             unicode-bidi: plaintext;
         }
         [data-testid="stSidebar"] .stRadio label,
