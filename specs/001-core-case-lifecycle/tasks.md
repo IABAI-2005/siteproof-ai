@@ -211,3 +211,12 @@ Phase 1 (Setup: T001-T003)
 1. Complete **Phase 1 (Setup)** + **Phase 2 (Foundational + Seed Project + Initial Datasets)**.
 2. Complete **Phase 3 (`US1` P1)** — delivers the full working multi-agent extraction, scope check, hybrid checklist, and 3-round `NEEDS_INFO` core loop callable via Python and FastAPI.
 3. Incrementally add `US2` (Voice/Photo/Report), `US3` (QS Review), `US5` (PM + `reportlab` PDF + Client Tracking), `US6` (Multi-Project Upload), `US7` (Reflex Reminders), **Phase 9 (`US8` Evaluation Harness + Baselines)**, **Phase 10 (`US4` + Streamlit UI)**, and **Phase 11 (E2E QA)**.
+
+---
+
+## Phase 12: Convergence
+
+- [X] T053 Wire default SQLite repository, seed-project startup hook, and optional `.env` CoordinatorService initialization on `app = create_app(seed_on_startup=True)` in `app/api/main.py` so `uvicorn app.api.main:app` serves the pre-seeded project out of the box per FR-001/SC-007 (partial)
+- [ ] T054 Align `CoordinatorService.CRITICAL_FIELDS` to the 6 spec critical fields (`work`, `requested_quantity`, `installed_quantity`, `location`, `requester`, `form`) instead of `boq_quantity` in `app/coordinator/coordinator.py` per FR-006/FR-011 (contradicts)
+- [ ] T055 Extend `ScopeAgent._build_evidence` in `app/agents/scope_agent.py` to append non-core clause-mandated `required_evidence_hints` from cited clauses to the hybrid checklist per FR-010 (partial)
+- [ ] T056 Forward optional `reason` on `POST /api/cases/{case_id}/pm-action` in `app/api/routes/cases.py` to `CoordinatorService.pm_review_action` per FR-020/contracts (partial)

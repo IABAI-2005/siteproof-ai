@@ -483,6 +483,20 @@ def test_reminders_api_check_and_list(tmp_path):
         repository.connection.close()
 
 
+def test_default_app_startup_initializes_sqlite_and_seeds_project(tmp_path):
+    settings = Settings(
+        database_path=str(tmp_path / "default_boot.db"),
+        chroma_path=str(tmp_path / "chroma"),
+        llm_api_key="",
+    )
+    app = create_app(seed_on_startup=True, settings=settings)
+    with TestClient(app) as client:
+        response = client.get("/api/projects")
+        assert response.status_code == 200
+        assert [p["project_id"] for p in response.json()] == ["seed-project-01"]
+    app.state.repository.connection.close()
+
+
 def test_case_walkthrough_exports_sends_and_reopens_revised_draft():
     repository = Repository(connect(":memory:"))
     repository.save_project(Project(project_id="P-1", name="Test"))
