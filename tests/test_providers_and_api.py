@@ -88,11 +88,24 @@ def test_case_walkthrough_exports_sends_and_reopens_revised_draft():
     assert needs_info.status_code == 200
     assert needs_info.json()["case"]["status"] == "UNDER_REVIEW"
 
+    wrong_role = client.post(f"/api/cases/{case_id}/qs-action", json={
+        "actor_role": "PM", "action": "APPROVE_TO_PM",
+    })
+    assert wrong_role.status_code == 403
+    assert client.get(f"/api/cases/{case_id}").json()["case"]["status"] == "UNDER_REVIEW"
+
+    out_of_order = client.post(f"/api/cases/{case_id}/pm-action", json={
+        "actor_role": "PM", "action": "APPROVE_AND_SUBMIT",
+    })
+    assert out_of_order.status_code == 422
+    assert client.get(f"/api/cases/{case_id}").json()["case"]["status"] == "UNDER_REVIEW"
+
     approved = client.post(f"/api/cases/{case_id}/qs-action", json={
         "actor_role": "QS", "action": "APPROVE_TO_PM",
     })
     assert approved.status_code == 200
     assert approved.json()["case"]["status"] == "PM_APPROVAL"
+    original_draft_v1 = approved.json()["draft"]
 
     submitted = client.post(f"/api/cases/{case_id}/pm-action", json={
         "actor_role": "PM", "action": "APPROVE_AND_SUBMIT",
@@ -112,17 +125,5 @@ def test_case_walkthrough_exports_sends_and_reopens_revised_draft():
     assert revised.status_code == 200, revised.text
     assert revised.json()["case"]["status"] == "UNDER_REVIEW"
     assert [draft["version"] for draft in revised.json()["drafts"]] == [1, 2]
+    assert revised.json()["drafts"][0] == original_draft_v1
 
-
-def test_pm_action_rejects_qs_role():
-    class ServiceStub:
-        def pm_review_action(self, case_id, actor_role, action):
-            if actor_role != "PM":
-                raise PermissionError("PM role required")
-
-    client = TestClient(create_app(ServiceStub()))
-    response = client.post("/api/cases/CASE-1/pm-action", json={
-        "actor_role": "QS", "action": "APPROVE_AND_SUBMIT",
-    })
-
-    assert response.status_code == 403

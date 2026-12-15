@@ -1,3 +1,7 @@
+import base64
+import re
+import zlib
+
 from app.domain.enums import EvidenceStatus, InputModality, InstructionForm, ScopeLabel, UserRole
 from app.domain.models import EvidenceItem, InstructionRecord, ScopeAssessment
 from app.agents.variation_agent import VariationAgent
@@ -62,7 +66,25 @@ def test_variation_exporter_produces_versioned_markdown_and_reportlab_pdf():
     markdown = exporter.to_markdown(draft)
     pdf = exporter.to_pdf(draft)
 
-    assert "Version 1" in markdown
-    assert "Install concrete kerb" in markdown
+    expected_content = (
+        "# Header",
+        "## Instruction Summary",
+        "## Scope Justification",
+        "## Evidence Checklist",
+        "## Decision-Support Disclaimer",
+        "## Sign-off",
+        "Decision support only: no legal interpretation and no monetary approval.",
+        "QS: ____________________",
+        "PM: ____________________",
+    )
+    for content in expected_content:
+        assert content in markdown
+
     assert pdf.startswith(b"%PDF-")
-    assert len(pdf) > 500
+    page_stream = re.search(rb"stream(.*?)endstream", pdf, re.DOTALL)
+    assert page_stream is not None
+    encoded_stream = page_stream.group(1).strip(b"\r\n")
+    pdf_content = zlib.decompress(base64.a85decode(encoded_stream, adobe=True))
+    rendered_lines = (line.lstrip("# ") for line in markdown.splitlines() if line.strip())
+    for line in rendered_lines:
+        assert line.encode() in pdf_content
