@@ -21,8 +21,10 @@ class CoordinatorService:
     CRITICAL_FIELDS = (
         "work", "requested_quantity", "installed_quantity", "location", "requester", "form",
     )
+    EXCLUDED_PROMPT_FIELDS = frozenset({"boq_quantity", "deadline"})
     ALLOWED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".webm", ".mp4"}
     ALLOWED_PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+    ALLOWED_EVIDENCE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".pdf", ".txt", ".csv", ".xlsx", ".docx"}
 
     def __init__(
         self,
@@ -45,6 +47,7 @@ class CoordinatorService:
         self._states: dict[str, dict] = {}
         self._qs_sendback_cases: set[str] = set()
         self._exports: dict[tuple[str, int], dict[str, bytes | str]] = {}
+        self._supplied_evidence: dict[str, dict[str, str]] = {}
 
     def transcribe_voice(self, audio_bytes: bytes, filename: str = "audio.wav") -> dict[str, str]:
         if not audio_bytes:
@@ -78,6 +81,28 @@ class CoordinatorService:
         if suffix not in self.ALLOWED_PHOTO_EXTENSIONS:
             raise ValueError(f"Unsupported photo format '{suffix or 'unknown'}'")
         return photo_bytes, filename
+
+    def _validate_evidence_file(self, content: bytes | None, filename: str | None) -> tuple[bytes, str]:
+        if not content:
+            raise ValueError("Evidence attachment is empty")
+        name = filename or "evidence.pdf"
+        suffix = Path(name).suffix.lower()
+        if suffix not in self.ALLOWED_EVIDENCE_EXTENSIONS:
+            raise ValueError(f"Unsupported evidence file format '{suffix or 'unknown'}'")
+        return content, name
+
+    @staticmethod
+    def _apply_supplied_evidence(
+        evidence: list[EvidenceItem],
+        supplied: dict[str, str] | None,
+    ) -> list[EvidenceItem]:
+        if not supplied:
+            return evidence
+        return [
+            item.model_copy(update={"status": EvidenceStatus.PRESENT, "attachment_path": supplied[item.evidence_id]})
+            if item.evidence_id in supplied else item
+            for item in evidence
+        ]
 
     @staticmethod
     def _apply_photo_evidence(evidence: list[EvidenceItem], photo_path: str | None) -> list[EvidenceItem]:
@@ -178,10 +203,35 @@ class CoordinatorService:
             return False
         return scope.scope_label in {ScopeLabel.AMBIGUOUS, ScopeLabel.INSUFFICIENT_INFO}
 
-    @staticmethod
-    def _prompts(instruction: InstructionRecord, evidence: list[EvidenceItem]) -> list[str]:
-        prompts = list(instruction.missing_fields)
-        prompts.extend(item.evidence_id for item in evidence if item.status.value == "missing" and item.evidence_id not in prompts)
+    @classmethod
+    def _prompts(
+        cls,
+        instruction: InstructionRecord,
+        evidence: list[EvidenceItem],
+        threshold: float = 0.75,
+    ) -> list[str]:
+        prompts: list[str] = []
+        for field in instruction.missing_fields:
+            if field in cls.CRITICAL_FIELDS and field not in cls.EXCLUDED_PROMPT_FIELDS and field not in prompts:
+                prompts.append(field)
+        for field in cls.CRITICAL_FIELDS:
+            if field in prompts:
+                continue
+            val = getattr(instruction, field)
+            conf = instruction.field_confidences.get(field, 1.0 if field == "form" else 0.0)
+            if (field == "form" and (val is InstructionForm.UNKNOWN or conf < threshold)) or (
+                field != "form" and (val in (None, "") or conf < threshold)
+            ):
+                prompts.append(field)
+        for item in evidence:
+            if item.status.value != "missing":
+                continue
+            if instruction.form is InstructionForm.VERBAL and item.evidence_id == "written_instruction":
+                continue
+            if item.evidence_id == "requester_identity" and "requester" in prompts:
+                continue
+            if item.evidence_id not in prompts:
+                prompts.append(item.evidence_id)
         return prompts
 
     def _detail(self, case_id: str) -> dict:
@@ -268,7 +318,7 @@ class CoordinatorService:
             case_id=case_id, project_id=project_id, status=status,
             raw_input_text=text, transcript_text=transcript_text, modality=modality,
             attachment_paths=attachments,
-            needs_info_prompts=self._prompts(instruction, evidence) if status is CaseStatus.NEEDS_INFO else [],
+            needs_info_prompts=self._prompts(instruction, evidence, self.confidence_threshold) if status is CaseStatus.NEEDS_INFO else [],
         )
         draft = self.variation_agent.generate(case_id, instruction, scope, evidence) if status is CaseStatus.UNDER_REVIEW else None
         self._persist_state(case, instruction, scope, evidence, draft)
@@ -284,6 +334,8 @@ class CoordinatorService:
         additional_text: str | None = None,
         photo_bytes: bytes | None = None,
         photo_filename: str | None = None,
+        evidence_confirmations: dict[str, str] | None = None,
+        evidence_files: dict[str, tuple[bytes, str]] | None = None,
         **kwargs,
     ) -> dict:
         state = self._states[case_id]
@@ -295,16 +347,34 @@ class CoordinatorService:
             raise ValueError("Case is not awaiting information")
 
         attachments = list(case.attachment_paths)
+        supplied = dict(self._supplied_evidence.get(case_id, {}))
         photo_path = self._existing_photo_path(attachments)
         if photo_bytes is not None or photo_filename is not None:
             validated_bytes, validated_name = self._validate_photo(photo_bytes, photo_filename)
             photo_path = self._store_attachment(case_id, validated_bytes, validated_name)
             attachments.append(photo_path)
+            supplied["photo"] = photo_path
+
+        for ev_id, file_tuple in (evidence_files or {}).items():
+            raw_bytes, raw_name = file_tuple
+            validated_bytes, validated_name = self._validate_evidence_file(raw_bytes, raw_name)
+            stored_path = self._store_attachment(case_id, validated_bytes, f"{ev_id}_{validated_name}")
+            attachments.append(stored_path)
+            supplied[ev_id] = stored_path
+
+        for ev_id, note in (evidence_confirmations or {}).items():
+            cleaned_note = str(note or "").strip()
+            if not cleaned_note:
+                continue
+            if ev_id in supplied and not supplied[ev_id].startswith("Confirmed:"):
+                supplied[ev_id] = f"{supplied[ev_id]} ({cleaned_note})"
+            else:
+                supplied[ev_id] = f"Confirmed: {cleaned_note}"
 
         instruction = state["instruction"]
         if additional_text and additional_text.strip():
             instruction = self.instruction_agent.extract(additional_text, case.modality)
-        elif structured_updates:
+        if structured_updates:
             allowed = set(InstructionRecord.model_fields)
             updates = {key: value for key, value in structured_updates.items() if key in allowed}
             confidences = dict(instruction.field_confidences)
@@ -318,8 +388,10 @@ class CoordinatorService:
             ]
             instruction = instruction.model_copy(update=updates)
 
+        self._supplied_evidence[case_id] = supplied
         scope, evidence = self.scope_agent.assess(case.project_id, case_id, instruction)
         evidence = self._apply_photo_evidence(evidence, photo_path)
+        evidence = self._apply_supplied_evidence(evidence, supplied)
         self._validate_citations(case.project_id, case_id, actor_role, scope)
         sendback = case_id in self._qs_sendback_cases
         round_count = case.auto_round_count if sendback else case.auto_round_count + 1
@@ -328,7 +400,7 @@ class CoordinatorService:
         updated_case = case.model_copy(update={
             "status": status, "auto_round_count": min(round_count, 3), "max_rounds_reached": max_rounds,
             "attachment_paths": attachments,
-            "needs_info_prompts": self._prompts(instruction, evidence) if status is CaseStatus.NEEDS_INFO else [],
+            "needs_info_prompts": self._prompts(instruction, evidence, self.confidence_threshold) if status is CaseStatus.NEEDS_INFO else [],
             "updated_at": self._now(),
         })
         draft = self.variation_agent.generate(case_id, instruction, scope, evidence) if status is CaseStatus.UNDER_REVIEW else state.get("draft")
@@ -524,6 +596,20 @@ class CoordinatorService:
         draft = state.get("draft")
         version = version or (draft.version if draft else None)
         artifact = self._exports.get((case_id, version), {}).get(format)
+        if artifact is None and version is not None:
+            target_draft = next(
+                (item for item in self.repository.list_drafts(case_id) if item.version == version),
+                draft if draft and draft.version == version else None,
+            )
+            if target_draft is not None:
+                from app.export.variation_exporter import VariationExporter
+
+                exporter = VariationExporter()
+                self._exports[(case_id, version)] = {
+                    "md": exporter.to_markdown(target_draft),
+                    "pdf": exporter.to_pdf(target_draft),
+                }
+                artifact = self._exports[(case_id, version)].get(format)
         if artifact is None:
             raise ValueError("Requested export does not exist")
         return artifact

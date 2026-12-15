@@ -24,7 +24,7 @@ class VariationAgent:
         ):
             warnings.append("Missing written instruction; verbal instruction warning recorded.")
 
-        zero_match_notice = bool(scope.zero_match)
+        zero_match_notice = bool(scope.zero_match or not scope.cited_boq_ids)
         zero_match_line = "No matching BOQ item was found; no BOQ ID is asserted." if zero_match_notice else ""
         body = "\n\n".join([
             "# Header\nVariation Request",

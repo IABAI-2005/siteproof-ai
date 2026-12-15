@@ -583,3 +583,88 @@ def test_critical_fields_include_form_and_allow_missing_boq_quantity():
     unknown_form = no_boq.model_copy(update={"form": InstructionForm.UNKNOWN})
     service_unknown, _, _ = _coordinator_setup(instruction=unknown_form)
     assert service_unknown.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="custom")["case"].status is CaseStatus.NEEDS_INFO
+
+
+def test_needs_info_prompts_never_include_boq_quantity_or_deadline():
+    instruction = InstructionRecord(
+        work="Pour concrete blinding",
+        requested_quantity=45,
+        installed_quantity=None,
+        boq_quantity=None,
+        location="Basement",
+        deadline=None,
+        requester="Eng. Karim",
+        form=InstructionForm.WRITTEN,
+        field_confidences={
+            "work": 0.95,
+            "requested_quantity": 0.95,
+            "installed_quantity": 0.0,
+            "boq_quantity": 0.0,
+            "location": 0.95,
+            "deadline": 0.0,
+            "requester": 0.95,
+            "form": 0.95,
+        },
+        missing_fields=["installed_quantity", "boq_quantity", "deadline"],
+    )
+    evidence = [
+        EvidenceItem(evidence_id="requester_identity", case_id="C", name="Requester identity", source="instruction", status=EvidenceStatus.PRESENT),
+        EvidenceItem(evidence_id="installed_quantity", case_id="C", name="Installed quantity", source="instruction", status=EvidenceStatus.MISSING),
+        EvidenceItem(evidence_id="photo", case_id="C", name="Site photo", source="case intake", status=EvidenceStatus.MISSING),
+        EvidenceItem(evidence_id="written_instruction", case_id="C", name="Written instruction", source="contract", status=EvidenceStatus.PRESENT),
+        EvidenceItem(evidence_id="inspection_record", case_id="C", name="Inspection record", source="Clause-2.1", status=EvidenceStatus.MISSING),
+    ]
+    service, _, _ = _coordinator_setup(instruction=instruction, evidence=evidence)
+    res = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="Pour 45 m3 blinding")
+    prompts = res["case"].needs_info_prompts
+    assert res["case"].status is CaseStatus.NEEDS_INFO
+    assert "boq_quantity" not in prompts
+    assert "deadline" not in prompts
+    assert {"installed_quantity", "photo", "inspection_record"} <= set(prompts)
+
+
+def test_needs_info_evidence_confirmations_and_uploads_exit_needs_info_in_round_one(tmp_path):
+    instruction = InstructionRecord(
+        work="Add extra sockets",
+        requested_quantity=25,
+        installed_quantity=25,
+        boq_quantity=None,
+        location="Floor 2",
+        deadline=None,
+        requester="Eng. Tarek",
+        form=InstructionForm.WRITTEN,
+        field_confidences={f: 0.95 for f in ("work", "requested_quantity", "installed_quantity", "location", "requester", "form")},
+        missing_fields=["boq_quantity", "deadline"],
+    )
+    evidence = [
+        EvidenceItem(evidence_id="requester_identity", case_id="C", name="Requester identity", source="instruction", status=EvidenceStatus.PRESENT),
+        EvidenceItem(evidence_id="installed_quantity", case_id="C", name="Installed quantity", source="instruction", status=EvidenceStatus.PRESENT),
+        EvidenceItem(evidence_id="photo", case_id="C", name="Site photo", source="case intake", status=EvidenceStatus.MISSING),
+        EvidenceItem(evidence_id="written_instruction", case_id="C", name="Written instruction", source="contract", status=EvidenceStatus.MISSING),
+        EvidenceItem(evidence_id="inspection_record", case_id="C", name="Inspection record", source="Clause-10.1", status=EvidenceStatus.MISSING),
+    ]
+    service, _, _ = _coordinator_setup(instruction=instruction, evidence=evidence)
+    service.evidence_dir = tmp_path
+    created = service.submit_instruction("P-1", UserRole.SITE_ENGINEER, InputModality.TEXT, raw_text="Add 25 sockets")
+    case_id = created["case"].case_id
+    assert created["case"].status is CaseStatus.NEEDS_INFO
+    assert {"photo", "written_instruction", "inspection_record"} <= set(created["case"].needs_info_prompts)
+
+    updated = service.submit_needs_info(
+        case_id,
+        UserRole.SITE_ENGINEER,
+        structured_updates={},
+        photo_bytes=b"fake-jpg-bytes",
+        photo_filename="site.jpg",
+        evidence_confirmations={"written_instruction": "Email confirmation #104"},
+        evidence_files={"inspection_record": (b"%PDF-1.4\ninspection", "inspection.pdf")},
+    )
+    assert updated["case"].status is CaseStatus.UNDER_REVIEW
+    assert updated["case"].auto_round_count == 1
+    assert updated["case"].max_rounds_reached is False
+    ev_by_id = {item.evidence_id: item for item in updated["evidence"]}
+    assert ev_by_id["photo"].status is EvidenceStatus.PRESENT
+    assert ev_by_id["written_instruction"].status is EvidenceStatus.PRESENT
+    assert "Email confirmation #104" in (ev_by_id["written_instruction"].attachment_path or "")
+    assert ev_by_id["inspection_record"].status is EvidenceStatus.PRESENT
+    assert ev_by_id["inspection_record"].attachment_path is not None

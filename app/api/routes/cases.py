@@ -23,6 +23,7 @@ class NeedsInfoSubmission(BaseModel):
     actor_role: UserRole
     structured_updates: dict = {}
     additional_text: str | None = None
+    evidence_confirmations: dict[str, str] = {}
 
 
 class ActionRequest(BaseModel):
@@ -110,13 +111,30 @@ async def _parse_needs_info_submission(request: Request) -> tuple[NeedsInfoSubmi
             updates = json.loads(str(raw_updates)) if isinstance(raw_updates, str) else {}
         except json.JSONDecodeError as error:
             raise HTTPException(status_code=422, detail="structured_updates must be valid JSON") from error
+        raw_confirmations = form.get("evidence_confirmations") or "{}"
+        try:
+            confirmations = json.loads(str(raw_confirmations)) if isinstance(raw_confirmations, str) else {}
+        except json.JSONDecodeError as error:
+            raise HTTPException(status_code=422, detail="evidence_confirmations must be valid JSON") from error
         payload = {
             "actor_role": form.get("actor_role"),
             "structured_updates": updates,
             "additional_text": form.get("additional_text"),
+            "evidence_confirmations": confirmations,
         }
         photo_bytes, photo_filename = await _read_optional_upload(form.get("photo"))
-        attachments = {"photo_bytes": photo_bytes, "photo_filename": photo_filename}
+        evidence_files: dict[str, tuple[bytes, str]] = {}
+        for field_name, field_value in form.multi_items():
+            if field_name.startswith("evidence_file_") and hasattr(field_value, "read"):
+                ev_id = field_name[len("evidence_file_"):]
+                ev_bytes = await field_value.read()
+                if ev_id and ev_bytes:
+                    evidence_files[ev_id] = (ev_bytes, getattr(field_value, "filename", None) or f"{ev_id}.pdf")
+        attachments = {
+            "photo_bytes": photo_bytes,
+            "photo_filename": photo_filename,
+            "evidence_files": evidence_files or None,
+        }
     else:
         payload = await request.json()
         attachments = {}
@@ -156,7 +174,9 @@ async def submit_needs_info(case_id: str, request: Request):
     body, attachments = await _parse_needs_info_submission(request)
     return _call(
         _service(request).submit_needs_info, case_id, body.actor_role, body.structured_updates,
-        additional_text=body.additional_text, **attachments,
+        additional_text=body.additional_text,
+        evidence_confirmations=body.evidence_confirmations,
+        **attachments,
     )
 
 
