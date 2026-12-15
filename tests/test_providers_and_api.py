@@ -63,6 +63,66 @@ def test_llm_factory_dispatches_configured_provider_and_rejects_unknown(monkeypa
         llm_factory.create_llm_client(Settings(llm_provider="unknown-provider"))
 
 
+def test_llm_clients_gemini_and_openai_with_mocked_sdks(monkeypatch):
+    import sys
+    import types
+    import pytest
+    from app.providers.gemini_client import GeminiClient
+    from app.providers.openai_client import OpenAIClient
+
+    expected = ScopeAssessment(
+        scope_label=ScopeLabel.WITHIN_SCOPE, confidence=0.91, rationale="Covered by baseline.",
+    )
+
+    class FakeGenaiModels:
+        def generate_content(self, *, model, contents, config=None):
+            if config is None:
+                return types.SimpleNamespace(text=f"echo:{model}:{contents}")
+            if "json-fallback" in contents:
+                return types.SimpleNamespace(parsed=None, text=expected.model_dump_json())
+            return types.SimpleNamespace(parsed=expected, text="")
+
+    class FakeGenaiClient:
+        def __init__(self, *, api_key):
+            self.api_key = api_key
+            self.models = FakeGenaiModels()
+
+    fake_google = types.ModuleType("google")
+    fake_genai = types.ModuleType("google.genai")
+    fake_genai.Client = FakeGenaiClient
+    fake_google.genai = fake_genai
+    monkeypatch.setitem(sys.modules, "google", fake_google)
+    monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
+
+    with pytest.raises(ValueError, match="API key is required"):
+        GeminiClient("", "configured-model")
+
+    gemini = GeminiClient("test-key", "configured-model")
+    assert gemini.generate_text("hello") == "echo:configured-model:hello"
+    assert gemini.generate_structured("parsed", ScopeAssessment) == expected
+    assert gemini.generate_structured("json-fallback", ScopeAssessment) == expected
+
+    class FakeCompletions:
+        def create(self, *, model, messages):
+            prompt = messages[0]["content"]
+            content = expected.model_dump_json() if "structured" in prompt else f"oa:{model}:{prompt}"
+            return types.SimpleNamespace(choices=[types.SimpleNamespace(message=types.SimpleNamespace(content=content))])
+
+    class FakeOpenAI:
+        def __init__(self, *, api_key, base_url=None):
+            self.api_key = api_key
+            self.base_url = base_url
+            self.chat = types.SimpleNamespace(completions=FakeCompletions())
+
+    fake_openai = types.ModuleType("openai")
+    fake_openai.OpenAI = FakeOpenAI
+    monkeypatch.setitem(sys.modules, "openai", fake_openai)
+
+    openai_client = OpenAIClient("test-key", "configured-model", "http://localhost:8000/v1")
+    assert openai_client.generate_text("ping") == "oa:configured-model:ping"
+    assert openai_client.generate_structured("structured", ScopeAssessment) == expected
+
+
 def test_case_walkthrough_exports_sends_and_reopens_revised_draft():
     repository = Repository(connect(":memory:"))
     repository.save_project(Project(project_id="P-1", name="Test"))
