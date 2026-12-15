@@ -386,6 +386,50 @@ def test_projects_api_lists_seed_creates_mapped_project_and_returns_documents(tm
         repository.connection.close()
 
 
+def test_projects_api_rejects_invalid_boq_mapping_atomically_and_indexes_unnumbered_pdf(tmp_path):
+    repository = Repository(connect(tmp_path / "projects_edge.db"))
+    try:
+        app = create_app(repository=repository, seed_on_startup=True, chroma_path=str(tmp_path / "chroma"))
+        with TestClient(app) as client:
+            before_projects = repository.count("projects")
+            before_clauses = repository.count("clauses")
+            before_boq = repository.count("boq_items")
+
+            contract_pdf = _make_pdf_bytes(["General conditions without explicit clause numbers.", "All extra work requires written approval."])
+            bad_boq_csv = "code,desc\nE-01,Missing required columns\n".encode("utf-8")
+            rejected = client.post(
+                "/api/projects",
+                data={"name": "Broken Project", "project_id": "proj-broken"},
+                files={
+                    "contract": ("unnumbered.pdf", contract_pdf, "application/pdf"),
+                    "boq": ("boq.csv", bad_boq_csv, "text/csv"),
+                },
+            )
+            assert rejected.status_code == 422
+            assert "Missing required BOQ columns" in rejected.json()["detail"]
+            assert repository.get_project("proj-broken") is None
+            assert repository.count("projects") == before_projects
+            assert repository.count("clauses") == before_clauses
+            assert repository.count("boq_items") == before_boq
+
+            valid_boq = "item_code,description,unit,quantity,unit_rate,section\nB-01,Cable tray,m,50,20,MEP\n".encode("utf-8")
+            created = client.post(
+                "/api/projects",
+                data={"name": "Unnumbered Contract Project", "project_id": "proj-unnumbered"},
+                files={
+                    "contract": ("unnumbered.pdf", contract_pdf, "application/pdf"),
+                    "boq": ("boq.csv", valid_boq, "text/csv"),
+                },
+            )
+            assert created.status_code == 200, created.text
+            docs = client.get("/api/projects/proj-unnumbered/documents")
+            assert docs.status_code == 200
+            assert docs.json()["clauses"][0]["clause_id"] == "Page-1-Chunk-1"
+            assert docs.json()["boq_items"][0]["item_code"] == "B-01"
+    finally:
+        repository.connection.close()
+
+
 def test_case_walkthrough_exports_sends_and_reopens_revised_draft():
     repository = Repository(connect(":memory:"))
     repository.save_project(Project(project_id="P-1", name="Test"))
