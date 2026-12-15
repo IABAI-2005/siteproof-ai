@@ -106,3 +106,47 @@ def test_engineer_view_payload_builders_and_read_only_stage_guard():
     assert engineer_can_respond({"status": "NEEDS_INFO"}) is True
     for locked_status in ("UNDER_REVIEW", "PM_APPROVAL", "SUBMITTED", "AWAITING_CLIENT", "CLOSED"):
         assert engineer_can_respond({"status": locked_status}) is False
+
+
+def test_qs_view_queue_filtering_override_and_waiver_payloads():
+    from ui.views.qs_view import (
+        build_qs_override_payload,
+        build_qs_approve_payload,
+        filter_qs_queue,
+        waivable_evidence_ids,
+    )
+
+    cases = [
+        {"case": {"case_id": "C-1", "status": "UNDER_REVIEW", "max_rounds_reached": True}},
+        {"case": {"case_id": "C-2", "status": "NEEDS_INFO", "max_rounds_reached": False}},
+        {"case": {"case_id": "C-3", "status": "AWAITING_CLIENT", "max_rounds_reached": False}},
+    ]
+    assert [c["case"]["case_id"] for c in filter_qs_queue(cases)] == ["C-1"]
+
+    override = build_qs_override_payload(
+        scope_label="Possibly additional",
+        clause_ids_csv="Clause-1.1, Clause-2.1",
+        boq_ids_csv="",
+        draft_markdown=None,
+        reason="Confirmed additional scope with no BOQ match.",
+    )
+    assert override["actor_role"] == "QS"
+    assert override["action"] == "OVERRIDE_AND_DRAFT"
+    assert override["override_clause_ids"] == ["Clause-1.1", "Clause-2.1"]
+    assert override["override_boq_ids"] == []
+    assert override["reason"] == "Confirmed additional scope with no BOQ match."
+
+    evidence = [
+        {"evidence_id": "photo", "status": "missing"},
+        {"evidence_id": "requester_identity", "status": "present"},
+    ]
+    assert waivable_evidence_ids({"max_rounds_reached": False}, evidence) == []
+    assert waivable_evidence_ids({"max_rounds_reached": True}, evidence) == ["photo"]
+
+    approve = build_qs_approve_payload(waive_evidence_ids=["photo"], reason="Photo unavailable after 3 rounds")
+    assert approve == {
+        "actor_role": "QS",
+        "action": "APPROVE_TO_PM",
+        "waive_evidence_ids": ["photo"],
+        "reason": "Photo unavailable after 3 rounds",
+    }
