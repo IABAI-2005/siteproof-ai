@@ -57,7 +57,6 @@ def status_pill_html(status: str, lang: str = "en", *, changed: bool = False) ->
         f'<span class="sp-pill sp-pill--{code_safe}{anim_cls}" data-status="{code_safe}">'
         f'<span class="sp-pill-dot" aria-hidden="true"></span>'
         f"<span>{label}</span>"
-        f'<span class="sp-pill-code sp-mono" dir="ltr">{code_safe}</span>'
         f"</span>"
     )
 

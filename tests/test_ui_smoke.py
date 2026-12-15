@@ -312,3 +312,73 @@ def test_theme_status_pills_confidence_bars_and_no_looping_animations():
     for lang in ("en", "ar"):
         css = build_stylesheet(lang)
         assert "infinite" not in css.lower()
+
+
+def test_ui_fixes_timeout_recovery_human_labels_and_reminders_default():
+    import httpx
+    import pytest
+    from streamlit.testing.v1 import AppTest
+    from ui.i18n import evidence_item_label
+    from ui.streamlit_app import SiteProofAPIClient
+    from ui.views.engineer_view import build_needs_info_request, submit_case_with_timeout_recovery
+
+    client = SiteProofAPIClient()
+    assert client._client.timeout.read >= 180.0
+
+    # Timeout recovery returns newly created case without raising TimeoutException
+    class RecoveringAPI:
+        def __init__(self):
+            self.calls = 0
+
+        def list_cases(self, project_id):
+            self.calls += 1
+            if self.calls == 1:
+                return [{"case": {"case_id": "CASE-OLD", "status": "UNDER_REVIEW"}}]
+            return [
+                {"case": {"case_id": "CASE-OLD", "status": "UNDER_REVIEW"}},
+                {"case": {"case_id": "CASE-NEW", "status": "NEEDS_INFO"}},
+            ]
+
+        def submit_case(self, payload, *, files=None):
+            raise httpx.ReadTimeout("timed out")
+
+    recovered = submit_case_with_timeout_recovery(
+        RecoveringAPI(), "seed-project-01", {"project_id": "seed-project-01"},
+    )
+    assert recovered["case"]["case_id"] == "CASE-NEW"
+
+    # Real timeout when no case was created still propagates
+    class FailingAPI:
+        def list_cases(self, project_id):
+            return []
+
+        def submit_case(self, payload, *, files=None):
+            raise httpx.ReadTimeout("timed out")
+
+    with pytest.raises(httpx.ReadTimeout):
+        submit_case_with_timeout_recovery(FailingAPI(), "seed-project-01", {"project_id": "seed-project-01"})
+
+    # Human-readable labels in EN and AR
+    assert evidence_item_label("written_instruction", "en") == "Written instruction"
+    assert evidence_item_label("inspection_record", "en") == "Inspection record"
+    assert evidence_item_label("written_instruction", "ar") == "تعليمة مكتوبة"
+    assert evidence_item_label("inspection_record", "ar") == "محضر الفحص والاستلام"
+
+    # Needs-info builder forwards evidence_confirmations
+    ni = build_needs_info_request(
+        requester="Eng. A",
+        installed_quantity="20",
+        evidence_confirmations={"written_instruction": "Email #14", "inspection_record": "Sheet #3"},
+    )
+    assert ni["evidence_confirmations"] == {
+        "written_instruction": "Email #14",
+        "inspection_record": "Sheet #3",
+    }
+
+    # Simulate +N days defaults to 0 and hides stale alerts until Check reminders is pressed
+    at = AppTest.from_function(_run_app_for_test)
+    at.run()
+    assert not at.exception
+    assert at.sidebar.number_input(key="sim_days").value == 0
+    assert not at.sidebar.warning
+    assert any("Press Check reminders" in cap.value for cap in at.sidebar.caption)

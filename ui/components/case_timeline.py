@@ -3,13 +3,21 @@
 from __future__ import annotations
 
 import html
-import json
+from pathlib import Path
+import re
 from typing import Any
 
 from ui.i18n import (
+    agent_name_label,
+    audit_action_label,
+    evidence_item_label,
+    evidence_source_label,
     evidence_status_label,
     field_label,
+    message_type_label,
+    role_label,
     scope_label_text,
+    status_label,
     t,
     to_latin_digits,
 )
@@ -18,6 +26,8 @@ from ui.theme import (
     mono_span,
     status_pill_html,
 )
+
+_CLAUSE_OR_BOQ_RE = re.compile(r"^(?:Clause-|Page-\d+-Chunk-|BOQ-)", re.IGNORECASE)
 
 
 def format_evidence_rows(evidence: list[dict[str, Any]]) -> list[dict[str, str]]:
@@ -29,7 +39,11 @@ def format_evidence_rows(evidence: list[dict[str, Any]]) -> list[dict[str, str]]
         if waived_reason:
             detail = f"Waived: {waived_reason}"
         elif attachment:
-            detail = f"Attached: {attachment}"
+            text_att = str(attachment)
+            if text_att.startswith("Confirmed:"):
+                detail = text_att
+            else:
+                detail = f"Attached: {text_att}"
         else:
             detail = str(item.get("detail", ""))
         rows.append({
@@ -42,6 +56,20 @@ def format_evidence_rows(evidence: list[dict[str, Any]]) -> list[dict[str, str]]
     return rows
 
 
+def _localize_detail(detail: str, lang: str) -> str:
+    if not detail:
+        return "—"
+    if detail.startswith("Waived: "):
+        return t("detail_waived", lang, value=to_latin_digits(detail[len("Waived: "):]))
+    if detail.startswith("Confirmed: "):
+        return t("detail_confirmed", lang, value=to_latin_digits(detail[len("Confirmed: "):]))
+    if detail.startswith("Attached: "):
+        raw_val = detail[len("Attached: "):]
+        display_name = Path(raw_val).name if ("\\" in raw_val or "/" in raw_val) else raw_val
+        return t("detail_attached", lang, value=to_latin_digits(display_name))
+    return to_latin_digits(detail)
+
+
 def collect_case_warnings(case_detail: dict[str, Any]) -> list[str]:
     warnings: list[str] = []
     case_record = case_detail.get("case") or {}
@@ -52,12 +80,13 @@ def collect_case_warnings(case_detail: dict[str, Any]) -> list[str]:
         if warning not in warnings:
             warnings.append(str(warning))
     if case_record.get("max_rounds_reached"):
-        warnings.append("Max automatic NEEDS_INFO rounds (3) reached; escalated for QS review.")
+        warnings.append("Max automatic clarification rounds (3) reached; escalated for QS review.")
     if scope.get("conflict_detected"):
         summary = scope.get("conflict_summary") or "Contract clause and BOQ conflict detected."
         warnings.append(f"Document conflict: {summary}")
-    if scope.get("zero_match") or draft.get("zero_boq_match_notice"):
-        warnings.append("No matching BOQ item found; verify scope basis manually.")
+    if scope.get("zero_match") or draft.get("zero_boq_match_notice") or not (scope.get("cited_boq_ids") or []):
+        if scope:
+            warnings.append("No matching BOQ item found; verify scope basis manually.")
     return warnings
 
 
@@ -101,7 +130,7 @@ def _localize_warning(warning: str, lang: str) -> str:
     lower = warning.lower()
     if "written instruction" in lower:
         return t("warn_verbal_missing_written", lang)
-    if "max automatic" in lower or "3" in lower and "round" in lower:
+    if "max automatic" in lower or ("3" in lower and "round" in lower):
         return t("warn_max_rounds", lang)
     if "no matching boq" in lower:
         return t("warn_zero_boq", lang)
@@ -130,6 +159,25 @@ def _evidence_badge_html(status: str, lang: str) -> str:
         f"<span>{label}</span>"
         f"</span>"
     )
+
+
+def _format_message_payload_html(payload: dict[str, Any], lang: str) -> str:
+    if not isinstance(payload, dict) or not payload:
+        return ""
+    chips: list[str] = []
+    for key, val in payload.items():
+        lbl = t(f"msg_key_{key}", lang)
+        if lbl == f"msg_key_{key}":
+            lbl = evidence_item_label(key, lang)
+        if key == "scope_label":
+            val_text = scope_label_text(str(val), lang)
+        else:
+            val_text = to_latin_digits(val)
+        chips.append(
+            f'<span class="sp-round-chip">{html.escape(lbl)}: '
+            f'<span class="sp-num" dir="ltr">{html.escape(str(val_text))}</span></span>'
+        )
+    return f'<div class="sp-badge-row" style="margin-top:0.3rem;">{"".join(chips)}</div>'
 
 
 def render_case_timeline(
@@ -176,7 +224,7 @@ def render_case_timeline(
         confidences = instruction.get("field_confidences") or {}
         if confidences:
             bars = "".join(
-                confidence_bar_html(score, field_label(fname, lang) if fname != f"field_{fname}" else fname, lang)
+                confidence_bar_html(score, field_label(fname, lang), lang)
                 for fname, score in confidences.items()
             )
             st.markdown(
@@ -190,8 +238,18 @@ def render_case_timeline(
     if scope:
         st.subheader(t("tl_scope_heading", lang))
         scope_text = scope_label_text(str(scope.get("scope_label", "-")), lang)
-        clauses_html = " ".join(mono_span(cid) for cid in (scope.get("cited_clause_ids") or [])) or html.escape(t("tl_none", lang))
-        boq_html = " ".join(mono_span(bid) for bid in (scope.get("cited_boq_ids") or [])) or html.escape(t("tl_none", lang))
+        cited_clauses = scope.get("cited_clause_ids") or []
+        cited_boq = scope.get("cited_boq_ids") or []
+        clauses_html = (
+            " ".join(mono_span(cid) for cid in cited_clauses)
+            if cited_clauses
+            else html.escape(t("tl_no_matching_clause", lang))
+        )
+        boq_html = (
+            " ".join(mono_span(bid) for bid in cited_boq)
+            if cited_boq
+            else html.escape(t("tl_no_matching_boq", lang))
+        )
         scope_bar = confidence_bar_html(scope.get("confidence"), t("tl_scope_confidence", lang), lang)
         rationale = html.escape(str(scope.get("rationale") or ""))
         st.markdown(
@@ -216,27 +274,34 @@ def render_case_timeline(
     st.subheader(t("tl_evidence_heading", lang))
     evidence_rows = format_evidence_rows(case_detail.get("evidence") or [])
     if evidence_rows:
-        ev_body = "".join(
-            f"<tr>"
-            f"<td>{mono_span(row['evidence_id'])}</td>"
-            f"<td>{html.escape(row['name'])}</td>"
-            f"<td>{mono_span(row['source'])}</td>"
-            f"<td>{_evidence_badge_html(row['status'], lang)}</td>"
-            f"<td>{html.escape(to_latin_digits(row['detail'] or '—'))}</td>"
-            f"</tr>"
-            for row in evidence_rows
-        )
+        ev_body_parts: list[str] = []
+        for row in evidence_rows:
+            item_label = evidence_item_label(row["evidence_id"], lang)
+            src_raw = row["source"]
+            src_html = (
+                mono_span(src_raw)
+                if _CLAUSE_OR_BOQ_RE.match(src_raw)
+                else html.escape(evidence_source_label(src_raw, lang))
+            )
+            detail_text = _localize_detail(row["detail"], lang)
+            ev_body_parts.append(
+                f"<tr>"
+                f"<td><strong>{html.escape(item_label)}</strong></td>"
+                f"<td>{src_html}</td>"
+                f"<td>{_evidence_badge_html(row['status'], lang)}</td>"
+                f"<td>{html.escape(detail_text)}</td>"
+                f"</tr>"
+            )
         st.markdown(
             f'<div class="sp-table-wrap sp-enter">'
             f'<table class="sp-table">'
             f"<thead><tr>"
-            f"<th>{html.escape(t('tbl_ev_id', lang))}</th>"
             f"<th>{html.escape(t('tbl_ev_item', lang))}</th>"
             f"<th>{html.escape(t('tbl_ev_source', lang))}</th>"
             f"<th>{html.escape(t('tbl_ev_status', lang))}</th>"
             f"<th>{html.escape(t('tbl_ev_detail', lang))}</th>"
             f"</tr></thead>"
-            f"<tbody>{ev_body}</tbody>"
+            f"<tbody>{''.join(ev_body_parts)}</tbody>"
             f"</table></div>",
             unsafe_allow_html=True,
         )
@@ -263,11 +328,21 @@ def render_case_timeline(
             if entry["blocked"]
             else ""
         )
-        from_s = entry["from_status"] or "START"
-        to_s = entry["to_status"] or "-"
-        transition = mono_span(f"{from_s} -> {to_s}")
+        action_text = html.escape(audit_action_label(entry["action"], lang))
+        actor_text = html.escape(role_label(entry["actor_role"], lang))
+        from_label = status_label(entry["from_status"] or "START", lang)
         to_pill = status_pill_html(entry["to_status"], lang) if entry["to_status"] else ""
-        reason_html = f'<div style="margin-top:0.25rem;color:#475569;font-size:0.84rem;">{html.escape(to_latin_digits(entry["reason"]))}</div>' if entry["reason"] else ""
+        transition_html = (
+            f'<span style="color:#64748B;font-size:0.82rem;">{html.escape(from_label)} &rarr;</span> {to_pill}'
+            if entry["to_status"]
+            else ""
+        )
+        reason_html = (
+            f'<div style="margin-top:0.25rem;color:#475569;font-size:0.84rem;">'
+            f'{html.escape(to_latin_digits(entry["reason"]))}</div>'
+            if entry["reason"]
+            else ""
+        )
         diff_html = ""
         if entry["override_diff"]:
             diff = entry["override_diff"]
@@ -283,9 +358,9 @@ def render_case_timeline(
         st.markdown(
             f'<div class="sp-audit-item sp-enter">'
             f'<div class="sp-badge-row">'
-            f"{mono_span(entry['action'])}"
-            f'<span class="sp-round-chip">{html.escape(entry["actor_role"])}</span>'
-            f"{transition} {to_pill}{blocked_html}"
+            f"<strong>{action_text}</strong>"
+            f'<span class="sp-round-chip">{actor_text}</span>'
+            f"{transition_html}{blocked_html}"
             f"</div>"
             f"{reason_html}{diff_html}"
             f"</div>",
@@ -298,18 +373,18 @@ def render_case_timeline(
             st.info(t("tl_no_messages", lang))
         for message in messages:
             rnd = to_latin_digits(message.get("round_num", 0))
-            sender = html.escape(str(message.get("sender", "")))
-            recipient = html.escape(str(message.get("recipient", "")))
-            mtype = html.escape(str(message.get("message_type", "")))
-            payload = html.escape(json.dumps(message.get("payload_json", {}), ensure_ascii=False))
+            sender = html.escape(agent_name_label(str(message.get("sender", "")), lang))
+            recipient = html.escape(agent_name_label(str(message.get("recipient", "")), lang))
+            mtype = html.escape(message_type_label(str(message.get("message_type", "")), lang))
+            payload_html = _format_message_payload_html(message.get("payload_json") or {}, lang)
             st.markdown(
                 f'<div class="sp-audit-item">'
                 f'<div class="sp-badge-row">'
-                f'<span class="sp-round-chip">R{rnd}</span>'
-                f"{mono_span(f'{sender} -> {recipient}')}"
-                f"{mono_span(mtype)}"
+                f'<span class="sp-round-chip sp-num" dir="ltr">R{rnd}</span>'
+                f"<strong>{mtype}</strong>"
+                f'<span style="color:#64748B;font-size:0.82rem;">{sender} &rarr; {recipient}</span>'
                 f"</div>"
-                f'<div class="sp-mono" style="display:block;margin-top:0.25rem;white-space:pre-wrap;">{payload}</div>'
+                f"{payload_html}"
                 f"</div>",
                 unsafe_allow_html=True,
             )

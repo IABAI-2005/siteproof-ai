@@ -44,10 +44,13 @@ def build_column_mapping_json(
 class SiteProofAPIClient:
     """Thin HTTP adapter delegating every UI action to the FastAPI backend."""
 
-    def __init__(self, base_url: str | None = None, *, http_client: Any = None):
+    def __init__(self, base_url: str | None = None, *, http_client: Any = None, timeout: float | None = None):
+        resolved_timeout = float(
+            timeout if timeout is not None else os.getenv("SITEPROOF_API_TIMEOUT", "180.0")
+        )
         self._client = http_client or httpx.Client(
             base_url=base_url or os.getenv("SITEPROOF_API_URL", "http://127.0.0.1:8000"),
-            timeout=60.0,
+            timeout=resolved_timeout,
         )
 
     @staticmethod
@@ -150,17 +153,17 @@ def _render_project_upload_sidebar(api_client: SiteProofAPIClient, lang: str) ->
         boq_file = st.file_uploader(t("upload_boq", lang), type=["csv", "xlsx"], key="proj_boq")
         render_field_helper(t("upload_boq_help", lang))
         st.caption(t("upload_mapping_caption", lang))
-        col_code = st.text_input("item_code", value="item_code", key="map_code")
+        col_code = st.text_input(t("upload_map_item_code_label", lang), value="item_code", key="map_code")
         render_field_helper(t("upload_map_item_code_help", lang))
-        col_desc = st.text_input("description", value="description", key="map_desc")
+        col_desc = st.text_input(t("upload_map_description_label", lang), value="description", key="map_desc")
         render_field_helper(t("upload_map_description_help", lang))
-        col_unit = st.text_input("unit", value="unit", key="map_unit")
+        col_unit = st.text_input(t("upload_map_unit_label", lang), value="unit", key="map_unit")
         render_field_helper(t("upload_map_unit_help", lang))
-        col_qty = st.text_input("quantity", value="quantity", key="map_qty")
+        col_qty = st.text_input(t("upload_map_quantity_label", lang), value="quantity", key="map_qty")
         render_field_helper(t("upload_map_quantity_help", lang))
-        col_rate = st.text_input("unit_rate", value="unit_rate", key="map_rate")
+        col_rate = st.text_input(t("upload_map_unit_rate_label", lang), value="unit_rate", key="map_rate")
         render_field_helper(t("upload_map_unit_rate_help", lang))
-        col_sec = st.text_input("section", value="section", key="map_section")
+        col_sec = st.text_input(t("upload_map_section_label", lang), value="section", key="map_section")
         render_field_helper(t("upload_map_section_help", lang))
         if st.button(t("upload_create_btn", lang), key="proj_create_btn", width="stretch"):
             if contract_file is None or boq_file is None or not name.strip():
@@ -171,13 +174,14 @@ def _render_project_upload_sidebar(api_client: SiteProofAPIClient, lang: str) ->
                         item_code=col_code, description=col_desc, unit=col_unit,
                         quantity=col_qty, unit_rate=col_rate, section=col_sec,
                     )
-                    created = api_client.create_project(
-                        name=name,
-                        description=description,
-                        column_mapping=mapping,
-                        contract=(contract_file.name, contract_file.getvalue()),
-                        boq=(boq_file.name, boq_file.getvalue()),
-                    )
+                    with st.spinner(t("spinner_indexing", lang)):
+                        created = api_client.create_project(
+                            name=name,
+                            description=description,
+                            column_mapping=mapping,
+                            contract=(contract_file.name, contract_file.getvalue()),
+                            boq=(boq_file.name, boq_file.getvalue()),
+                        )
                     st.success(
                         t(
                             "upload_success",
@@ -199,20 +203,36 @@ def _render_notifications_sidebar(api_client: SiteProofAPIClient, project_id: st
         t("sim_days_label", lang),
         min_value=0,
         max_value=90,
-        value=6,
+        value=0,
         step=1,
         key="sim_days",
     )
     with st.sidebar:
         render_field_helper(t("sim_days_help", lang))
+
+    checked_key = f"sp_reminders_checked_{project_id}"
+    alerts_key = f"sp_reminders_alerts_{project_id}"
+    count_key = f"sp_reminders_last_count_{project_id}"
+
     if st.sidebar.button(t("check_reminders_btn", lang), key="check_reminders_btn", width="stretch"):
         try:
             fired = api_client.check_reminders(project_id, int(sim_days))
-            st.sidebar.info(t("reminders_triggered", lang, count=len(fired)))
+            st.session_state[checked_key] = True
+            st.session_state[count_key] = len(fired)
+            if int(sim_days) > 0:
+                st.session_state[alerts_key] = api_client.list_reminders(project_id)
+            else:
+                st.session_state[alerts_key] = fired
         except Exception as exc:
             st.sidebar.error(str(exc))
 
-    reminders = api_client.list_reminders(project_id)
+    if not st.session_state.get(checked_key):
+        st.sidebar.caption(t("reminders_not_checked", lang))
+        return
+
+    last_count = st.session_state.get(count_key, 0)
+    st.sidebar.info(t("reminders_triggered", lang, count=last_count))
+    reminders = st.session_state.get(alerts_key) or []
     if not reminders:
         st.sidebar.caption(t("no_reminders", lang))
     for reminder in reminders:

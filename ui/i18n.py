@@ -29,24 +29,37 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "upload_boq": "BOQ spreadsheet (CSV or XLSX)",
         "upload_boq_help": "Baseline bill of quantities used for scope and quantity checks.",
         "upload_mapping_caption": "BOQ column mapping",
+        "upload_map_item_code_label": "Item code column",
         "upload_map_item_code_help": "Header name for the BOQ line code.",
+        "upload_map_description_label": "Description column",
         "upload_map_description_help": "Header name for the work item description.",
+        "upload_map_unit_label": "Unit column",
         "upload_map_unit_help": "Header name for the measurement unit.",
+        "upload_map_quantity_label": "Quantity column",
         "upload_map_quantity_help": "Header name for the baseline contract quantity.",
+        "upload_map_unit_rate_label": "Unit rate column",
         "upload_map_unit_rate_help": "Header name for the unit rate.",
+        "upload_map_section_label": "Section column",
         "upload_map_section_help": "Header name for the trade or location section.",
         "upload_create_btn": "Index new project",
         "upload_missing_err": "Project name, Contract PDF, and BOQ file are required.",
         "upload_success": "Indexed {clauses} clauses and {boq} BOQ items for {name}.",
         "notifications_title": "Reminders & alerts",
         "sim_days_label": "Simulate +N days",
-        "sim_days_help": "Advance simulated clock to test NEEDS_INFO and AWAITING_CLIENT alerts.",
+        "sim_days_help": "Advance simulated clock to test overdue clarification and client follow-up alerts.",
         "check_reminders_btn": "Check reminders",
         "reminders_triggered": "Triggered {count} new reminder(s).",
-        "no_reminders": "No active reminders.",
+        "reminders_not_checked": "Press Check reminders to scan for overdue cases.",
+        "no_reminders": "No active reminders for this check.",
+        "spinner_submitting": "Analyzing site instruction against contract clauses and BOQ...",
+        "spinner_clarifying": "Re-evaluating updated fields and evidence...",
+        "spinner_transcribing": "Transcribing audio with local Whisper...",
+        "spinner_processing": "Updating case workflow...",
+        "spinner_indexing": "Parsing and indexing project documents...",
         "role_SITE_ENGINEER": "Site Engineer",
         "role_QS": "Quantity Surveyor (QS)",
         "role_PM": "Project Manager (PM)",
+        "role_SYSTEM": "System",
         "status_RECEIVED": "Received",
         "status_NEEDS_INFO": "Needs info",
         "status_UNDER_REVIEW": "Under QS review",
@@ -54,6 +67,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "status_SUBMITTED": "Submitted",
         "status_AWAITING_CLIENT": "Awaiting client",
         "status_CLOSED": "Closed",
+        "status_START": "Created",
         "flow_NEEDS_INFO": "Intake & clarification",
         "flow_UNDER_REVIEW": "QS review",
         "flow_PM_APPROVAL": "PM approval",
@@ -71,6 +85,24 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "evidence_missing": "Missing",
         "evidence_warning": "Warning",
         "evidence_waived": "Waived",
+        "ev_item_written_instruction": "Written instruction",
+        "ev_item_requester_identity": "Requester identity",
+        "ev_item_requester": "Requester identity",
+        "ev_item_installed_quantity": "Installed quantity",
+        "ev_item_requested_quantity": "Requested quantity",
+        "ev_item_photo": "Site photo",
+        "ev_item_inspection_record": "Inspection record",
+        "ev_item_measurement_sheet": "Joint measurement sheet",
+        "ev_item_site_diary_entry": "Signed site diary entry",
+        "ev_item_work": "Work description",
+        "ev_item_location": "Location",
+        "ev_item_form": "Instruction form",
+        "ev_source_instruction": "Site instruction",
+        "ev_source_case intake": "Case intake",
+        "ev_source_contract": "Contract",
+        "detail_waived": "Waived: {value}",
+        "detail_attached": "Attached: {value}",
+        "detail_confirmed": "Confirmed: {value}",
         "outcome_Accepted": "Accepted",
         "outcome_Rejected": "Rejected",
         "outcome_Revised": "Revised",
@@ -113,8 +145,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "eng_caption_required_err": "Enter a photo caption before submitting.",
         "eng_report_required_err": "Attach a PDF or TXT site report before submitting.",
         "eng_submitted_title": "Case {case_id} created",
-        "eng_submitted_needs_info": "Routed to NEEDS_INFO because required evidence or fields are incomplete. Answer the prompt below.",
-        "eng_submitted_under_review": "Evidence is complete. Routed to QS review (UNDER_REVIEW).",
+        "eng_submitted_needs_info": "Routed to clarification because required fields or evidence are incomplete. Complete the checklist below.",
+        "eng_submitted_under_review": "All required evidence is complete. Forwarded to Quantity Surveyor review.",
         "eng_cases_heading": "Project cases",
         "eng_empty_title": "No site instructions logged yet",
         "eng_empty_body": "Submit a text message, voice note, photo caption, or site report above to start a variation check.",
@@ -123,26 +155,41 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "eng_select_case_help": "Select a case to view its lifecycle stage, evidence checklist, and audit trail.",
         "eng_needs_info_heading": "Clarification & missing evidence",
         "eng_needs_info_prompts_label": "Requested items",
+        "eng_ni_work_label": "Work description",
+        "eng_ni_work_help": "Clarify the exact construction work instructed.",
+        "eng_ni_req_qty_label": "Requested quantity",
+        "eng_ni_req_qty_help": "Numeric quantity requested by the instruction (Latin digits).",
+        "eng_ni_location_label": "Location",
+        "eng_ni_location_help": "Building level, zone, or room where the work occurs.",
+        "eng_ni_form_label": "Instruction form",
+        "eng_ni_form_help": "Specify whether the directive was written or verbal.",
         "eng_ni_requester_label": "Requester identity",
         "eng_ni_requester_help": "Name and role of the client representative or engineer who issued the directive.",
         "eng_ni_qty_label": "Installed quantity",
         "eng_ni_qty_help": "Numeric quantity already executed on site (Latin digits).",
         "eng_ni_text_label": "Additional site note (optional)",
         "eng_ni_text_help": "Leave blank to keep initial extraction; adding text re-runs extraction.",
-        "eng_ni_photo_label": "Supporting site photo (optional)",
+        "eng_ni_photo_label": "Supporting site photo",
         "eng_ni_photo_help": "Attaching a photo satisfies the site photo evidence requirement.",
+        "eng_ni_evidence_heading": "Required supporting evidence",
+        "eng_ni_ev_confirm_label": "Confirm {item} provided",
+        "eng_ni_ev_note_label": "Reference or note for {item}",
+        "eng_ni_ev_note_help": "Add email reference, signed form number, or confirmation note (or upload a file below).",
+        "eng_ni_ev_file_label": "Upload file for {item} (optional)",
+        "eng_ni_ev_file_help": "Accepted formats: PDF, TXT, JPG, PNG, WEBP, CSV, XLSX, or DOCX.",
+        "eng_ni_confirmed_default": "Confirmed by Site Engineer",
         "eng_ni_submit_btn": "Submit clarification",
         "eng_ni_response_title": "Case {case_id} updated",
-        "eng_ni_response_under_review": "Clarification accepted. Case moved to UNDER_REVIEW for QS assessment.",
+        "eng_ni_response_under_review": "Clarification accepted. Case moved to Quantity Surveyor review.",
         "eng_ni_response_still_needs": "Round {round}/3 recorded. More evidence is still needed before QS review.",
-        "eng_readonly_notice": "Read-only: edits are locked while this case is outside NEEDS_INFO.",
+        "eng_readonly_notice": "Read-only: edits are locked once a case moves past clarification.",
         "qs_title": "Quantity Surveyor (QS) workspace",
         "qs_subtitle": "Verify contract & BOQ citations, resolve escalations, and approve variation drafts for PM sign-off.",
         "qs_queue_heading": "QS review queue",
         "qs_empty_title": "No cases awaiting QS review",
         "qs_empty_body": "Cases appear here once site evidence is complete or after 3 automatic clarification rounds.",
         "qs_empty_hint": "Switch to Site Engineer to submit or complete an instruction.",
-        "qs_max_rounds_banner": "Escalated automatically after 3 NEEDS_INFO rounds. You may override scope or waive missing evidence with an audit reason.",
+        "qs_max_rounds_banner": "Escalated automatically after 3 clarification rounds. You may override scope or waive missing evidence with an audit reason.",
         "qs_decision_heading": "Commercial decision",
         "qs_confirm_btn": "Confirm within scope & close",
         "qs_confirm_help": "Closes the case with no variation order when baseline scope covers the work.",
@@ -158,9 +205,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "qs_clauses_label": "Cited contract clause IDs",
         "qs_clauses_help": "Comma-separated clause IDs from the project index (e.g. Clause-1.1, Clause-20.1).",
         "qs_boq_label": "Cited BOQ item codes",
-        "qs_boq_help": "Comma-separated BOQ codes from the project schedule (e.g. BOQ-01).",
+        "qs_boq_help": "Comma-separated BOQ codes from the project schedule (e.g. BOQ-01). Leave empty if no BOQ item matches.",
         "qs_draft_label": "Variation draft Markdown",
-        "qs_draft_help": "Optional custom wording; leave unchanged to regenerate from the 6-section template.",
+        "qs_draft_help": "Optional custom wording; leave blank to regenerate from the 6-section template.",
         "qs_override_reason_label": "Mandatory override reason",
         "qs_override_reason_help": "Recorded alongside the original AI assessment in the immutable audit log.",
         "qs_override_btn": "Save override & generate draft",
@@ -169,12 +216,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "qs_waive_reason_label": "Waiver audit reason",
         "qs_waive_reason_help": "Mandatory justification recorded when waiving missing evidence.",
         "qs_approve_btn": "Approve to PM",
-        "qs_approve_help": "Advances the Possibly additional variation draft to PM_APPROVAL.",
+        "qs_approve_help": "Advances the Possibly additional variation draft to Project Manager approval.",
         "qs_feedback_closed_within": "Case {case_id} closed as within scope.",
         "qs_feedback_rejected": "Case {case_id} closed as rejected.",
         "qs_feedback_returned": "Case {case_id} returned to Site Engineer (automatic round counter preserved).",
         "qs_feedback_overridden": "Override and variation draft saved for {case_id}.",
-        "qs_feedback_approved": "Case {case_id} approved and forwarded to PM_APPROVAL.",
+        "qs_feedback_approved": "Case {case_id} approved and forwarded to Project Manager approval.",
         "qs_client_heading": "Submitted & client tracking",
         "pm_title": "Project Manager (PM) workspace",
         "pm_subtitle": "Review QS-approved variations, issue signed Markdown and PDF variation requests, and log client outcomes.",
@@ -186,20 +233,21 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "pm_return_reason_help": "Explain any commercial or wording changes requested before re-approval.",
         "pm_return_btn": "Return to QS",
         "pm_approve_btn": "Approve & submit",
-        "pm_approve_help": "Transitions case to SUBMITTED and generates downloadable Markdown and PDF files.",
+        "pm_approve_help": "Approves the variation and generates downloadable Markdown and PDF files.",
         "pm_feedback_returned": "Case {case_id} returned to QS for rework.",
-        "pm_feedback_submitted": "Case {case_id} approved (SUBMITTED). Markdown and PDF variation documents are ready below.",
+        "pm_feedback_submitted": "Case {case_id} approved and submitted. Markdown and PDF variation documents are ready below.",
         "pm_exports_heading": "Submitted variations & client follow-up",
+        "pm_closed_heading": "Closed cases & final archives",
         "pm_export_card_title": "Variation request documents",
         "pm_dl_md_btn": "Download Markdown (.md)",
         "pm_dl_pdf_btn": "Download PDF (.pdf)",
         "pm_mark_sent_btn": "Mark sent to client",
-        "pm_mark_sent_help": "Moves case to AWAITING_CLIENT and starts the client follow-up reminder clock.",
-        "pm_feedback_marked_sent": "Case {case_id} marked sent to client (AWAITING_CLIENT).",
+        "pm_mark_sent_help": "Moves the case to awaiting client response and starts the follow-up reminder clock.",
+        "pm_feedback_marked_sent": "Case {case_id} marked sent to client.",
         "pm_outcome_label": "Client response",
         "pm_outcome_help": "Select the formal decision received from the client.",
-        "pm_reopen_label": "Reopen to QS review (Revised only)",
-        "pm_reopen_help": "Preserves the current draft version and creates a new editable draft in UNDER_REVIEW.",
+        "pm_reopen_label": "Reopen to QS review (preserves previous draft version)",
+        "pm_reopen_help": "Preserves the current draft version in history and opens a new draft version for QS review.",
         "pm_notes_label": "Client response notes",
         "pm_notes_help": "Reference letter number, meeting date, or client remarks.",
         "pm_record_resp_btn": "Record client response",
@@ -217,11 +265,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "tl_cited_clauses": "Cited clauses",
         "tl_cited_boq": "Cited BOQ items",
         "tl_none": "None",
+        "tl_no_matching_boq": "No matching BOQ item",
+        "tl_no_matching_clause": "No matching contract clause",
         "tl_rationale": "Scope rationale",
         "tl_scope_confidence": "Scope confidence",
         "tl_field_confidence": "Extraction confidence",
         "tl_ai_vs_qs": "AI original: {orig} -> QS override: {new} | Reason: {reason}",
-        "tl_blocked_tag": "BLOCKED",
+        "tl_blocked_tag": "Blocked",
         "tbl_case_id": "Case ID",
         "tbl_work": "Work",
         "tbl_status": "Status",
@@ -242,8 +292,29 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "field_installed_quantity": "Installed qty",
         "field_boq_quantity": "BOQ baseline qty",
         "field_deadline": "Deadline",
+        "action_submit_instruction": "Instruction submitted",
+        "action_submit_needs_info": "Clarification submitted",
+        "action_CONFIRM_WITHIN_SCOPE_CLOSE": "Confirmed within scope & closed",
+        "action_REJECT_CLOSE": "Rejected & closed",
+        "action_RETURN_TO_ENGINEER": "Returned to Site Engineer",
+        "action_OVERRIDE_AND_DRAFT": "QS override & draft generated",
+        "action_APPROVE_TO_PM": "Approved to PM",
+        "action_RETURN_TO_QS": "Returned to QS",
+        "action_APPROVE_AND_SUBMIT": "Approved & submitted",
+        "action_mark_sent_to_client": "Marked sent to client",
+        "action_record_client_response": "Client response recorded",
+        "action_reminder_triggered": "Reminder triggered",
+        "action_citation_validation": "Citation check",
+        "action_qs_review_action": "QS review action",
+        "action_pm_review_action": "PM review action",
+        "msg_type_instruction_assessed": "Initial scope assessment",
+        "msg_type_needs_info_assessed": "Clarification re-assessment",
+        "msg_agent_Coordinator": "Coordinator",
+        "msg_agent_CaseState": "Case state",
+        "msg_key_scope_label": "Scope",
+        "msg_key_round": "Round",
         "warn_verbal_missing_written": "Missing written instruction; verbal instruction warning recorded.",
-        "warn_max_rounds": "Max automatic NEEDS_INFO rounds (3) reached; escalated for QS review.",
+        "warn_max_rounds": "Max automatic clarification rounds (3) reached; escalated for QS review.",
         "warn_zero_boq": "No matching BOQ item found; verify scope basis manually.",
     },
     "ar": {
@@ -254,7 +325,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "lang_en": "English",
         "lang_ar": "العربية",
         "role_label": "الدور النشط",
-        "role_helper": "بدّل بين الأدوار لمتابعة مسار العمل من المهندس إلى حاسبة الكميات ومدير المشروع.",
+        "role_helper": "بدّل بين الأدوار لمتابعة مسار العمل من المهندس إلى حصر الكميات ومدير المشروع.",
         "project_label": "المشروع النشط",
         "project_helper": "جميع بنود العقد وجداول الكميات والحالات مرتبطة بهذا المشروع.",
         "no_projects_warning": "لا توجد مشاريع مفهرسة بعد. ارفع ملف العقد وجدول الكميات من الشريط الجانبي.",
@@ -268,11 +339,17 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "upload_boq": "جدول الكميات (CSV أو XLSX)",
         "upload_boq_help": "جدول الكميات الأساسي المستخدم للتحقق من النطاق والكميات.",
         "upload_mapping_caption": "تطابق أعمدة جدول الكميات",
+        "upload_map_item_code_label": "عمود رمز البند",
         "upload_map_item_code_help": "اسم عمود رمز البند في جدول الكميات.",
+        "upload_map_description_label": "عمود وصف العمل",
         "upload_map_description_help": "اسم عمود وصف العمل.",
+        "upload_map_unit_label": "عمود الوحدة",
         "upload_map_unit_help": "اسم عمود وحدة القياس.",
+        "upload_map_quantity_label": "عمود الكمية",
         "upload_map_quantity_help": "اسم عمود الكمية التعاقدية الأساسية.",
+        "upload_map_unit_rate_label": "عمود سعر الوحدة",
         "upload_map_unit_rate_help": "اسم عمود سعر الوحدة.",
+        "upload_map_section_label": "عمود القسم",
         "upload_map_section_help": "اسم عمود القسم أو الموقع.",
         "upload_create_btn": "فهرسة المشروع الجديد",
         "upload_missing_err": "اسم المشروع وملف العقد وجدول الكميات حقول مطلوبة.",
@@ -282,10 +359,17 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "sim_days_help": "تقديم الوقت الافتراضي لاختبار تنبيهات استكمال البيانات ورد العميل.",
         "check_reminders_btn": "فحص التذكيرات",
         "reminders_triggered": "تم إنشاء {count} تذكير جديد.",
-        "no_reminders": "لا توجد تذكيرات نشطة.",
+        "reminders_not_checked": "اضغط فحص التذكيرات للتحقق من الحالات المتأخرة.",
+        "no_reminders": "لا توجد تذكيرات نشطة لهذا الفحص.",
+        "spinner_submitting": "جارٍ تحليل تعليمة الموقع ومقارنتها ببنود العقد وجدول الكميات...",
+        "spinner_clarifying": "جارٍ إعادة تقييم البيانات والأدلة المحدّثة...",
+        "spinner_transcribing": "جارٍ تفريغ التسجيل الصوتي محلياً عبر Whisper...",
+        "spinner_processing": "جارٍ تحديث مسار الحالة...",
+        "spinner_indexing": "جارٍ قراءة وفهرسة مستندات المشروع...",
         "role_SITE_ENGINEER": "مهندس الموقع",
         "role_QS": "مهندس حصر الكميات (QS)",
         "role_PM": "مدير المشروع (PM)",
+        "role_SYSTEM": "النظام",
         "status_RECEIVED": "مستلم",
         "status_NEEDS_INFO": "يحتاج معلومات",
         "status_UNDER_REVIEW": "قيد مراجعة الكميات",
@@ -293,6 +377,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "status_SUBMITTED": "تم الاعتماد والتصدير",
         "status_AWAITING_CLIENT": "بانتظار رد العميل",
         "status_CLOSED": "مغلق",
+        "status_START": "إنشاء الحالة",
         "flow_NEEDS_INFO": "الاستلام والاستيضاح",
         "flow_UNDER_REVIEW": "مراجعة الكميات",
         "flow_PM_APPROVAL": "اعتماد المدير",
@@ -310,6 +395,24 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "evidence_missing": "مفقود",
         "evidence_warning": "تحذير",
         "evidence_waived": "معفى",
+        "ev_item_written_instruction": "تعليمة مكتوبة",
+        "ev_item_requester_identity": "هوية الجهة الطالبة",
+        "ev_item_requester": "هوية الجهة الطالبة",
+        "ev_item_installed_quantity": "الكمية المنفذة",
+        "ev_item_requested_quantity": "الكمية المطلوبة",
+        "ev_item_photo": "صورة من الموقع",
+        "ev_item_inspection_record": "محضر الفحص والاستلام",
+        "ev_item_measurement_sheet": "كشف الحصر والقياس المشترك",
+        "ev_item_site_diary_entry": "قيد دفتر الموقع الموقّع",
+        "ev_item_work": "وصف العمل",
+        "ev_item_location": "الموقع",
+        "ev_item_form": "صيغة التعليمة",
+        "ev_source_instruction": "تعليمة الموقع",
+        "ev_source_case intake": "تقديم الحالة",
+        "ev_source_contract": "العقد",
+        "detail_waived": "معفى: {value}",
+        "detail_attached": "مرفق: {value}",
+        "detail_confirmed": "مؤكّد: {value}",
         "outcome_Accepted": "مقبول",
         "outcome_Rejected": "مرفوض",
         "outcome_Revised": "معدل / مراجعة",
@@ -352,8 +455,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "eng_caption_required_err": "أدخل وصف الصورة قبل الإرسال.",
         "eng_report_required_err": "أرفق ملف تقرير PDF أو TXT قبل الإرسال.",
         "eng_submitted_title": "تم إنشاء الحالة {case_id}",
-        "eng_submitted_needs_info": "تم تحويل الحالة إلى NEEDS_INFO لاستكمال بيانات أو أدلة ناقصة. أكمل الطلب أدناه.",
-        "eng_submitted_under_review": "الأدلة مكتملة. أُحيلت الحالة إلى مراجعة حاسبة الكميات (UNDER_REVIEW).",
+        "eng_submitted_needs_info": "تم تحويل الحالة للاستيضاح بسبب نقص بيانات أو أدلة مطلوبة. استكمل القائمة أدناه.",
+        "eng_submitted_under_review": "جميع الأدلة المطلوبة مكتملة. أُحيلت الحالة إلى مراجعة مهندس حصر الكميات.",
         "eng_cases_heading": "حالات المشروع",
         "eng_empty_title": "لا توجد تعليمات مسجلة لهذا المشروع بعد",
         "eng_empty_body": "أرسل رسالة نصية أو تسجيلاً صوتياً أو صورة مع وصف أو تقرير موقع لبدء فحص النطاق.",
@@ -362,19 +465,34 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "eng_select_case_help": "اختر حالة لعرض مرحلتها وقائمة الأدلة وسجل المراجعة.",
         "eng_needs_info_heading": "استكمال البيانات والأدلة الناقصة",
         "eng_needs_info_prompts_label": "العناصر المطلوبة",
+        "eng_ni_work_label": "وصف العمل",
+        "eng_ni_work_help": "وضّح طبيعة العمل الإنشائي المطلوب تنفيذه.",
+        "eng_ni_req_qty_label": "الكمية المطلوبة",
+        "eng_ni_req_qty_help": "الكمية الرقمية الواردة في التعليمة (أرقام لاتينية).",
+        "eng_ni_location_label": "الموقع",
+        "eng_ni_location_help": "الدور أو المنطقة أو الشقة محل العمل.",
+        "eng_ni_form_label": "صيغة التعليمة",
+        "eng_ni_form_help": "حدّد ما إذا كانت التعليمة مكتوبة أم شفهية.",
         "eng_ni_requester_label": "هوية الجهة الطالبة",
         "eng_ni_requester_help": "اسم وصفة المهندس أو ممثل العميل الذي أصدر التوجيه.",
         "eng_ni_qty_label": "الكمية المنفذة فعلياً",
         "eng_ni_qty_help": "الكمية الرقمية المنفذة في الموقع (أرقام لاتينية).",
         "eng_ni_text_label": "ملاحظة إضافية (اختياري)",
         "eng_ni_text_help": "اتركه فارغاً للحفاظ على الاستخلاص الأولي؛ إضافة نص يعيد تشغيل الاستخلاص.",
-        "eng_ni_photo_label": "صورة موقع داعمة (اختياري)",
+        "eng_ni_photo_label": "صورة موقع داعمة",
         "eng_ni_photo_help": "إرفاق صورة يستوفي متطلب دليل الصورة الميدانية.",
+        "eng_ni_evidence_heading": "الأدلة والمستندات المطلوبة",
+        "eng_ni_ev_confirm_label": "تأكيد توفير: {item}",
+        "eng_ni_ev_note_label": "مرجع أو ملاحظة لـ: {item}",
+        "eng_ni_ev_note_help": "أضف رقم الخطاب أو الإيميل أو محضر التوقيع (أو ارفع ملفاً أدناه).",
+        "eng_ni_ev_file_label": "رفع ملف لـ: {item} (اختياري)",
+        "eng_ni_ev_file_help": "الصيغ المدعومة: PDF أو TXT أو JPG أو PNG أو WEBP أو CSV أو XLSX أو DOCX.",
+        "eng_ni_confirmed_default": "تم التأكيد بواسطة مهندس الموقع",
         "eng_ni_submit_btn": "إرسال الاستيضاح",
         "eng_ni_response_title": "تم تحديث الحالة {case_id}",
-        "eng_ni_response_under_review": "تم قبول الاستيضاح وانتقلت الحالة إلى UNDER_REVIEW لمراجعة الكميات.",
+        "eng_ni_response_under_review": "تم قبول الاستيضاح وانتقلت الحالة إلى مراجعة حصر الكميات.",
         "eng_ni_response_still_needs": "تم تسجيل الجولة {round}/3. لا تزال هناك عناصر مطلوبة قبل مراجعة الكميات.",
-        "eng_readonly_notice": "للقراءة فقط: التعديل مغلق خارج مرحلة NEEDS_INFO.",
+        "eng_readonly_notice": "للقراءة فقط: التعديل مغلق بعد خروج الحالة من مرحلة الاستيضاح.",
         "qs_title": "مساحة عمل مهندس حصر الكميات (QS)",
         "qs_subtitle": "تحقق من استشهادات العقد وجدول الكميات وعالج التصعيدات قبل إحالة الطلب لمدير المشروع.",
         "qs_queue_heading": "قائمة مراجعة الكميات",
@@ -397,9 +515,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "qs_clauses_label": "بنود العقد المستشهد بها",
         "qs_clauses_help": "أرقام البنود مفصولة بفاصلة من فهرس المشروع (مثل Clause-1.1, Clause-20.1).",
         "qs_boq_label": "رموز جدول الكميات المستشهد بها",
-        "qs_boq_help": "رموز البنود مفصولة بفاصلة من جدول الكميات (مثل BOQ-01).",
+        "qs_boq_help": "رموز البنود مفصولة بفاصلة من جدول الكميات (مثل BOQ-01). اتركه فارغاً عند عدم وجود بند مطابق.",
         "qs_draft_label": "مسودة الأمر التغييري (Markdown)",
-        "qs_draft_help": "صياغة مخصصة اختيارية؛ اتركها كما هي لإعادة التوليد وفق القالب السداسي.",
+        "qs_draft_help": "صياغة مخصصة اختيارية؛ اتركها فارغة لإعادة التوليد وفق القالب السداسي.",
         "qs_override_reason_label": "سبب التعديل الإلزامي",
         "qs_override_reason_help": "يُحفظ مع تقييم الذكاء الاصطناعي الأصلي في سجل التدقيق غير القابل للتعديل.",
         "qs_override_btn": "حفظ التعديل وتوليد المسودة",
@@ -408,12 +526,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "qs_waive_reason_label": "سبب الإعفاء التدقيقي",
         "qs_waive_reason_help": "مبرر إلزامي يُسجل في السجل عند إعفاء أي دليل مفقود.",
         "qs_approve_btn": "اعتماد وإحالة لمدير المشروع",
-        "qs_approve_help": "ينقل مسودة العمل الإضافي المحتمل إلى مرحلة PM_APPROVAL.",
+        "qs_approve_help": "ينقل مسودة العمل الإضافي المحتمل إلى مرحلة اعتماد مدير المشروع.",
         "qs_feedback_closed_within": "تم إغلاق الحالة {case_id} باعتبارها ضمن نطاق العقد.",
         "qs_feedback_rejected": "تم إغلاق الحالة {case_id} كمرفوضة.",
         "qs_feedback_returned": "تمت إعادة الحالة {case_id} إلى مهندس الموقع مع حفظ عداد الجولات.",
         "qs_feedback_overridden": "تم حفظ التعديل ومسودة الأمر التغييري للحالة {case_id}.",
-        "qs_feedback_approved": "تم اعتماد الحالة {case_id} وإحالتها إلى PM_APPROVAL.",
+        "qs_feedback_approved": "تم اعتماد الحالة {case_id} وإحالتها إلى اعتماد مدير المشروع.",
         "qs_client_heading": "متابعة الإرسال ورد العميل",
         "pm_title": "مساحة عمل مدير المشروع (PM)",
         "pm_subtitle": "راجع مسودات الأوامر التغييرية واعتمدها لإصدار ملفات Markdown وPDF وتوثيق رد العميل.",
@@ -425,20 +543,21 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "pm_return_reason_help": "وضّح أي تعديلات تجارية أو صياغية مطلوبة قبل إعادة الاعتماد.",
         "pm_return_btn": "إرجاع إلى الكميات",
         "pm_approve_btn": "اعتماد وإصدار الطلب",
-        "pm_approve_help": "ينقل الحالة إلى SUBMITTED ويولّد ملفات Markdown وPDF القابلة للتنزيل.",
+        "pm_approve_help": "يعتمد الطلب ويولّد ملفات Markdown وPDF القابلة للتنزيل.",
         "pm_feedback_returned": "تمت إعادة الحالة {case_id} إلى مهندس الكميات للمراجعة.",
-        "pm_feedback_submitted": "تم اعتماد الحالة {case_id} (SUBMITTED). ملفات Markdown وPDF جاهزة للتنزيل أدناه.",
+        "pm_feedback_submitted": "تم اعتماد وإصدار الحالة {case_id}. ملفات Markdown وPDF جاهزة للتنزيل أدناه.",
         "pm_exports_heading": "الأوامر المعتمدة ومتابعة العميل",
+        "pm_closed_heading": "الحالات المغلقة والأرشيف النهائي",
         "pm_export_card_title": "مستندات طلب التغيير",
         "pm_dl_md_btn": "تنزيل Markdown (.md)",
         "pm_dl_pdf_btn": "تنزيل PDF (.pdf)",
         "pm_mark_sent_btn": "تسجيل الإرسال للعميل",
-        "pm_mark_sent_help": "ينقل الحالة إلى AWAITING_CLIENT ويبدأ احتساب مؤقت متابعة العميل.",
-        "pm_feedback_marked_sent": "تم تسجيل إرسال الحالة {case_id} للعميل (AWAITING_CLIENT).",
+        "pm_mark_sent_help": "ينقل الحالة إلى انتظار رد العميل ويبدأ احتساب مؤقت المتابعة.",
+        "pm_feedback_marked_sent": "تم تسجيل إرسال الحالة {case_id} للعميل.",
         "pm_outcome_label": "قرار العميل",
         "pm_outcome_help": "اختر النتيجة الرسمية الواردة من العميل.",
-        "pm_reopen_label": "إعادة الفتح لمراجعة الكميات (للمعدل فقط)",
-        "pm_reopen_help": "يحفظ نسخة المسودة السابقة وينشئ نسخة جديدة قابلة للتعديل في UNDER_REVIEW.",
+        "pm_reopen_label": "إعادة الفتح لمراجعة الكميات (مع الاحتفاظ بالنسخة السابقة)",
+        "pm_reopen_help": "يحفظ نسخة المسودة السابقة في السجل وينشئ نسخة جديدة قابلة للتعديل لمراجعة الكميات.",
         "pm_notes_label": "ملاحظات رد العميل",
         "pm_notes_help": "رقم الخطاب المرجعي أو تاريخ الاجتماع أو ملاحظات العميل.",
         "pm_record_resp_btn": "تسجيل رد العميل",
@@ -456,6 +575,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "tl_cited_clauses": "بنود العقد المستشهد بها",
         "tl_cited_boq": "بنود جدول الكميات المستشهد بها",
         "tl_none": "لا يوجد",
+        "tl_no_matching_boq": "لا يوجد بند مطابق في جدول الكميات",
+        "tl_no_matching_clause": "لا يوجد بند عقد مطابق",
         "tl_rationale": "مبرر تقييم النطاق",
         "tl_scope_confidence": "ثقة تصنيف النطاق",
         "tl_field_confidence": "ثقة استخلاص الحقول",
@@ -481,6 +602,27 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "field_installed_quantity": "الكمية المنفذة",
         "field_boq_quantity": "كمية جدول الكميات",
         "field_deadline": "الموعد النهائي",
+        "action_submit_instruction": "تقديم تعليمة الموقع",
+        "action_submit_needs_info": "تقديم الاستيضاح",
+        "action_CONFIRM_WITHIN_SCOPE_CLOSE": "تأكيد ضمن النطاق وإغلاق",
+        "action_REJECT_CLOSE": "رفض وإغلاق",
+        "action_RETURN_TO_ENGINEER": "إرجاع لمهندس الموقع",
+        "action_OVERRIDE_AND_DRAFT": "تعديل التصنيف وتوليد المسودة",
+        "action_APPROVE_TO_PM": "اعتماد وإحالة لمدير المشروع",
+        "action_RETURN_TO_QS": "إرجاع لمهندس الكميات",
+        "action_APPROVE_AND_SUBMIT": "اعتماد وإصدار الطلب",
+        "action_mark_sent_to_client": "تسجيل الإرسال للعميل",
+        "action_record_client_response": "تسجيل رد العميل",
+        "action_reminder_triggered": "إصدار تذكير تلقائي",
+        "action_citation_validation": "التحقق من الاستشهادات",
+        "action_qs_review_action": "إجراء مراجعة الكميات",
+        "action_pm_review_action": "إجراء اعتماد مدير المشروع",
+        "msg_type_instruction_assessed": "التقييم الأولي للنطاق",
+        "msg_type_needs_info_assessed": "إعادة تقييم بعد الاستيضاح",
+        "msg_agent_Coordinator": "المنسق",
+        "msg_agent_CaseState": "حالة الملف",
+        "msg_key_scope_label": "النطاق",
+        "msg_key_round": "الجولة",
         "warn_verbal_missing_written": "التعليمة شفهية وتفتقر إلى مستند مكتوب؛ تم تسجيل تحذير دون حجب المسودة.",
         "warn_max_rounds": "تم بلوغ الحد الأقصى لجولات الاستيضاح (3)؛ تم التصعيد لمراجعة مهندس الكميات.",
         "warn_zero_boq": "لم يُعثر على بند مطابق في جدول الكميات؛ يرجى التحقق من أساس النطاق يدوياً.",
@@ -510,15 +652,25 @@ def t(key: str, lang: str = "en", **kwargs: Any) -> str:
 
 
 def role_label(role_code: str, lang: str = "en") -> str:
-    return t(f"role_{role_code}", lang)
+    key = f"role_{role_code}"
+    norm = normalize_lang(lang)
+    if key in TRANSLATIONS[norm]:
+        return TRANSLATIONS[norm][key]
+    return role_code.replace("_", " ").title()
 
 
 def status_label(status_code: str, lang: str = "en") -> str:
-    return t(f"status_{status_code}", lang)
+    key = f"status_{status_code}"
+    norm = normalize_lang(lang)
+    if key in TRANSLATIONS[norm]:
+        return TRANSLATIONS[norm][key]
+    return status_code.replace("_", " ").capitalize()
 
 
 def scope_label_text(scope_label: str, lang: str = "en") -> str:
-    return t(f"scope_{scope_label}", lang)
+    key = f"scope_{scope_label}"
+    norm = normalize_lang(lang)
+    return TRANSLATIONS[norm].get(key, scope_label)
 
 
 def modality_label(modality: str, lang: str = "en") -> str:
@@ -529,9 +681,58 @@ def evidence_status_label(status: str, lang: str = "en") -> str:
     return t(f"evidence_{status}", lang)
 
 
+def evidence_item_label(item_id: str, lang: str = "en") -> str:
+    """Human-readable label for any evidence ID or requested clarification field."""
+    norm = normalize_lang(lang)
+    key = f"ev_item_{item_id}"
+    if key in TRANSLATIONS[norm]:
+        return TRANSLATIONS[norm][key]
+    field_key = f"field_{item_id}"
+    if field_key in TRANSLATIONS[norm]:
+        return TRANSLATIONS[norm][field_key]
+    return str(item_id).replace("_", " ").strip().capitalize()
+
+
+def evidence_source_label(source: str, lang: str = "en") -> str:
+    raw = str(source or "").strip()
+    norm = normalize_lang(lang)
+    key = f"ev_source_{raw.lower()}"
+    if key in TRANSLATIONS[norm]:
+        return TRANSLATIONS[norm][key]
+    return raw
+
+
+def audit_action_label(action: str, lang: str = "en") -> str:
+    norm = normalize_lang(lang)
+    key = f"action_{action}"
+    if key in TRANSLATIONS[norm]:
+        return TRANSLATIONS[norm][key]
+    return str(action).replace("_", " ").strip().capitalize()
+
+
+def message_type_label(message_type: str, lang: str = "en") -> str:
+    norm = normalize_lang(lang)
+    key = f"msg_type_{message_type}"
+    if key in TRANSLATIONS[norm]:
+        return TRANSLATIONS[norm][key]
+    return str(message_type).replace("_", " ").strip().capitalize()
+
+
+def agent_name_label(name: str, lang: str = "en") -> str:
+    norm = normalize_lang(lang)
+    key = f"msg_agent_{name}"
+    if key in TRANSLATIONS[norm]:
+        return TRANSLATIONS[norm][key]
+    return str(name)
+
+
 def outcome_label(outcome: str, lang: str = "en") -> str:
     return t(f"outcome_{outcome}", lang)
 
 
 def field_label(field_name: str, lang: str = "en") -> str:
-    return t(f"field_{field_name}", lang)
+    norm = normalize_lang(lang)
+    key = f"field_{field_name}"
+    if key in TRANSLATIONS[norm]:
+        return TRANSLATIONS[norm][key]
+    return str(field_name).replace("_", " ").strip().capitalize()

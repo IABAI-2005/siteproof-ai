@@ -7,6 +7,7 @@ from typing import Any
 
 from ui.components.case_timeline import render_case_timeline
 from ui.i18n import (
+    evidence_item_label,
     outcome_label,
     scope_label_text,
     t,
@@ -98,8 +99,18 @@ def _render_under_review_controls(
     if case_record.get("max_rounds_reached"):
         st.error(t("qs_max_rounds_banner", lang))
 
-    clauses_html = " ".join(mono_span(cid) for cid in (scope.get("cited_clause_ids") or [])) or html.escape(t("tl_none", lang))
-    boq_html = " ".join(mono_span(bid) for bid in (scope.get("cited_boq_ids") or [])) or html.escape(t("tl_none", lang))
+    cited_clauses = scope.get("cited_clause_ids") or []
+    cited_boq = scope.get("cited_boq_ids") or []
+    clauses_html = (
+        " ".join(mono_span(cid) for cid in cited_clauses)
+        if cited_clauses
+        else html.escape(t("tl_no_matching_clause", lang))
+    )
+    boq_html = (
+        " ".join(mono_span(bid) for bid in cited_boq)
+        if cited_boq
+        else html.escape(t("tl_no_matching_boq", lang))
+    )
     st.markdown(
         f'<div class="sp-card sp-enter">'
         f'<div class="sp-badge-row"><strong>{html.escape(t("qs_scope_label", lang))}:</strong> '
@@ -115,7 +126,12 @@ def _render_under_review_controls(
         st.subheader(t("qs_decision_heading", lang))
         waivables = waivable_evidence_ids(case_record, case_detail.get("evidence") or [])
         selected_waivers = (
-            st.multiselect(t("qs_waive_label", lang), waivables, key=f"qs_waive_{case_id}")
+            st.multiselect(
+                t("qs_waive_label", lang),
+                waivables,
+                format_func=lambda eid: evidence_item_label(eid, lang),
+                key=f"qs_waive_{case_id}",
+            )
             if waivables
             else []
         )
@@ -131,10 +147,11 @@ def _render_under_review_controls(
 
         if st.button(t("qs_approve_btn", lang), key=f"qs_approve_pm_{case_id}", type="primary", width="stretch"):
             try:
-                api_client.qs_action(
-                    case_id,
-                    build_qs_approve_payload(waive_evidence_ids=selected_waivers, reason=waiver_reason),
-                )
+                with st.spinner(t("spinner_processing", lang)):
+                    api_client.qs_action(
+                        case_id,
+                        build_qs_approve_payload(waive_evidence_ids=selected_waivers, reason=waiver_reason),
+                    )
                 set_feedback(
                     "success",
                     case_id,
@@ -151,7 +168,8 @@ def _render_under_review_controls(
         with col_close:
             if st.button(t("qs_confirm_btn", lang), key=f"qs_confirm_{case_id}", width="stretch"):
                 try:
-                    api_client.qs_action(case_id, {"actor_role": "QS", "action": "CONFIRM_WITHIN_SCOPE_CLOSE"})
+                    with st.spinner(t("spinner_processing", lang)):
+                        api_client.qs_action(case_id, {"actor_role": "QS", "action": "CONFIRM_WITHIN_SCOPE_CLOSE"})
                     set_feedback("success", case_id, t("qs_feedback_closed_within", lang, case_id=case_id), case_id=case_id)
                     st.rerun()
                 except Exception as exc:
@@ -162,7 +180,8 @@ def _render_under_review_controls(
             render_field_helper(t("qs_reject_reason_help", lang))
             if st.button(t("qs_reject_btn", lang), key=f"qs_reject_{case_id}", width="stretch"):
                 try:
-                    api_client.qs_action(case_id, {"actor_role": "QS", "action": "REJECT_CLOSE", "reason": reject_reason})
+                    with st.spinner(t("spinner_processing", lang)):
+                        api_client.qs_action(case_id, {"actor_role": "QS", "action": "REJECT_CLOSE", "reason": reject_reason})
                     set_feedback("warning", case_id, t("qs_feedback_rejected", lang, case_id=case_id), case_id=case_id)
                     st.rerun()
                 except Exception as exc:
@@ -172,7 +191,8 @@ def _render_under_review_controls(
             render_field_helper(t("qs_return_reason_help", lang))
             if st.button(t("qs_return_btn", lang), key=f"qs_return_{case_id}", width="stretch"):
                 try:
-                    api_client.qs_action(case_id, {"actor_role": "QS", "action": "RETURN_TO_ENGINEER", "reason": return_reason})
+                    with st.spinner(t("spinner_processing", lang)):
+                        api_client.qs_action(case_id, {"actor_role": "QS", "action": "RETURN_TO_ENGINEER", "reason": return_reason})
                     set_feedback(
                         "info",
                         case_id,
@@ -197,13 +217,13 @@ def _render_under_review_controls(
         render_field_helper(t("qs_scope_help", lang))
         clauses_csv = st.text_input(
             t("qs_clauses_label", lang),
-            value=", ".join(scope.get("cited_clause_ids") or []),
+            value=", ".join(cited_clauses),
             key=f"qs_clauses_{case_id}",
         )
         render_field_helper(t("qs_clauses_help", lang))
         boq_csv = st.text_input(
             t("qs_boq_label", lang),
-            value=", ".join(scope.get("cited_boq_ids") or []),
+            value=", ".join(cited_boq),
             key=f"qs_boq_{case_id}",
         )
         render_field_helper(t("qs_boq_help", lang))
@@ -217,16 +237,17 @@ def _render_under_review_controls(
         render_field_helper(t("qs_override_reason_help", lang))
         if st.button(t("qs_override_btn", lang), key=f"qs_override_btn_{case_id}"):
             try:
-                api_client.qs_action(
-                    case_id,
-                    build_qs_override_payload(
-                        scope_label=new_label,
-                        clause_ids_csv=clauses_csv,
-                        boq_ids_csv=boq_csv,
-                        draft_markdown=draft_md,
-                        reason=override_reason,
-                    ),
-                )
+                with st.spinner(t("spinner_processing", lang)):
+                    api_client.qs_action(
+                        case_id,
+                        build_qs_override_payload(
+                            scope_label=new_label,
+                            clause_ids_csv=clauses_csv,
+                            boq_ids_csv=boq_csv,
+                            draft_markdown=draft_md,
+                            reason=override_reason,
+                        ),
+                    )
                 set_feedback("success", case_id, t("qs_feedback_overridden", lang, case_id=case_id), case_id=case_id)
                 st.rerun()
             except Exception as exc:
@@ -254,7 +275,8 @@ def _render_client_tracking_controls(
     if status == "SUBMITTED":
         if st.button(t("pm_mark_sent_btn", lang), key=f"{actor_role}_mark_sent_{case_id}", type="primary"):
             try:
-                api_client.mark_sent_to_client(case_id, {"actor_role": actor_role})
+                with st.spinner(t("spinner_processing", lang)):
+                    api_client.mark_sent_to_client(case_id, {"actor_role": actor_role})
                 set_feedback("success", case_id, t("pm_feedback_marked_sent", lang, case_id=case_id), case_id=case_id)
                 st.rerun()
             except Exception as exc:
@@ -268,16 +290,19 @@ def _render_client_tracking_controls(
             key=f"{actor_role}_outcome_{case_id}",
         )
         render_field_helper(t("pm_outcome_help", lang))
-        reopen = st.checkbox(t("pm_reopen_label", lang), key=f"{actor_role}_reopen_{case_id}")
-        render_field_helper(t("pm_reopen_help", lang))
+        reopen = False
+        if outcome == "Revised":
+            reopen = st.checkbox(t("pm_reopen_label", lang), key=f"{actor_role}_reopen_{case_id}")
+            render_field_helper(t("pm_reopen_help", lang))
         notes = st.text_input(t("pm_notes_label", lang), key=f"{actor_role}_notes_{case_id}")
         render_field_helper(t("pm_notes_help", lang))
         if st.button(t("pm_record_resp_btn", lang), key=f"{actor_role}_client_resp_{case_id}", type="primary"):
             try:
-                api_client.record_client_response(
-                    case_id,
-                    {"actor_role": actor_role, "outcome": outcome, "reopen_for_revision": reopen, "notes": notes},
-                )
+                with st.spinner(t("spinner_processing", lang)):
+                    api_client.record_client_response(
+                        case_id,
+                        {"actor_role": actor_role, "outcome": outcome, "reopen_for_revision": reopen, "notes": notes},
+                    )
                 set_feedback("success", case_id, t("pm_feedback_client_resp", lang, case_id=case_id), case_id=case_id)
                 st.rerun()
             except Exception as exc:
